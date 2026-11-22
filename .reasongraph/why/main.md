@@ -1,6 +1,6 @@
 # Why: main
 
-<!-- reasongraph:v1 generated 2026-11-21 — review before sharing; edit freely, edits are preserved -->
+<!-- reasongraph:v1 generated 2026-11-22 — review before sharing; edit freely, edits are preserved -->
 
 ## Intent
 Land the demo and E2E remediation onto main through develop, convert the stray virtual-scroll test plan into RFC-0038, specify P1 demo defects as umbrella RFC-0039 with children 0040–0042, and archive RFC-0001.
@@ -1230,11 +1230,13 @@ Touches: `.spec/rfc/0055-dependency-security-alerts.md`, `.spec/ROADMAP.md`, `.s
 
 The RFC records a scoped plan for dependency alert remediation and remains Draft pending approval. The ECharts peer dependency decision is deferred until its alert source is investigated; no dependency implementation is authorized by the draft.
 
-### Split pending changes into four scoped commits
+### Split remaining workspace changes into three scoped commits
 Status: directed
-Touches: `packages/core/test/grouping.test.ts`, `RFC-0055 file`, `ROADMAP.md`, `TASK_TRACKING.md`, `.reasongraph/why/main.md`, `packages/core/test/cov-comp-simple.test.ts`
+Touches: `packages/core/test/cov-comp-simple.test.ts`, `packages/core/test/grouping.test.ts`, `apps/site/.wsx-press/*`, `packages/theme-base/tsconfig.tsbuildinfo`
 
-Pending work was committed in four commits grouped by concern and staged with explicit paths. These commits were not pushed. An unexpected first-commit file and insertion count was investigated, but the final transcript does not state the exact resolution; verify each commit's file list before pushing.
+The agent separated test formatting, generated site documentation index, and TypeScript build metadata into distinct commits so each change remained independently reviewable.
+
+Considered/rejected: Combining unrelated generated artifacts and test formatting into one commit.
 
 ### Bump affected Vite dependencies to ^6.4.6
 Status: discussed
