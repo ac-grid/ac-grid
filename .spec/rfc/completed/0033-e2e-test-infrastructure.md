@@ -1,6 +1,6 @@
 # RFC-0033: E2E test infrastructure
 
-**Status:** Approved
+**Status:** Implemented
 
 ## Summary
 

@@ -94,8 +94,6 @@
 - [ ] Track RFC 0028: Advanced filtering (RFC 0028)
 - [ ] Track RFC 0031: Server-side row model (RFC 0031)
 - [ ] Track RFC 0032: AI toolkit (RFC 0032)
-- [ ] Track RFC 0033: E2E test infrastructure (RFC 0033)
-- [ ] Track RFC 0035: RFC-0010 E2E coverage (RFC 0035)
 - [ ] Implement RFC 0036: Demo and E2E quality remediation (RFC 0036)
 - [ ] Implement RFC 0037: Dev port assignment and Spark registration (RFC 0037)
 - [ ] Implement RFC 0038: RFC-0005 虚拟滚动验证计划 (RFC 0038)
@@ -151,6 +149,8 @@
 - [x] Implement RFC 0056: Select-all handler error and RFC-0007 E2E render race (RFC 0056)
 - [x] Implement RFC 0057: apps/site typecheck, lint and test failures (RFC 0057)
 - [x] Implement RFC 0058: Runtime test of the ECharts adapter on ECharts 6 (RFC 0058)
+- [x] Track RFC 0033: E2E test infrastructure (RFC 0033)
+- [x] Track RFC 0035: RFC-0010 E2E coverage (RFC 0035)
 
 
 

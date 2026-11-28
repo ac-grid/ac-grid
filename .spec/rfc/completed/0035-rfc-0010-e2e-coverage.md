@@ -1,6 +1,6 @@
 # RFC-0035: RFC-0010 grouping and aggregation E2E coverage
 
-**Status:** Approved
+**Status:** Implemented
 
 ## Summary
 

@@ -1,6 +1,6 @@
 # RFC → Multica Issue Registry
 
-> **Generated**: 2026-06-29 · **Synced**: 2026-10-23 (RFC-0012 completion follow-up)
+> **Generated**: 2026-06-29 · **Synced**: 2026-11-28 (RFC-0033/0035 completion follow-up)
 > **Parent**: [ACG-2](mention://issue/b7f108c7-583f-4986-9f38-a30cec79d5a0)
 
 Each RFC maps to one implementation issue. Promote `backlog` → `todo` when starting work.
@@ -39,9 +39,9 @@ Each RFC maps to one implementation issue. Promote `backlog` → `todo` when sta
 | 0030 | Formulas | [ACG-32](mention://issue/5c692c0e-607e-4606-8e9c-03166118322c) | done | 9 |
 | 0031 | Server-side row model | [ACG-33](mention://issue/85eb0427-8791-478b-9830-0fad442b5d9e) | backlog | 9 |
 | 0032 | AI toolkit | [ACG-34](mention://issue/34de54e5-5c6f-40b8-8056-f503a415975c) | backlog | 9 |
-| 0033 | E2E test infrastructure | [ACG-119](mention://issue/01a1040d-82a8-7153-8a66-aea708879752) | in_progress | 10 |
+| 0033 | E2E test infrastructure | [DEV-119](mention://issue/01a1040d-82a8-7153-8a66-aea708879752) | done | 10 |
 | 0034 | Completed RFC demo acceptance matrix | [ACG-120](mention://issue/01a1040d-8350-7ea7-9bd3-0a85f1e1145a) | done | 10 |
-| 0035 | RFC-0010 E2E coverage | [ACG-121](mention://issue/01a1040d-83d9-7d30-98fd-bcd4ff2375ab) | in_review | 10 |
+| 0035 | RFC-0010 E2E coverage | [DEV-121](mention://issue/01a1040d-83d9-7d30-98fd-bcd4ff2375ab) | done | 10 |
 
 ## Stage promotion order
 

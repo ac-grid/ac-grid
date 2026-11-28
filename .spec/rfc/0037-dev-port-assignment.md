@@ -2,7 +2,7 @@
 
 **Status:** Approved
 
-**Related:** [0033](./0033-e2e-test-infrastructure.md), [0036](./0036-demo-quality-remediation.md)
+**Related:** [0033](completed/0033-e2e-test-infrastructure.md), [0036](./0036-demo-quality-remediation.md)
 
 ## Summary
 
