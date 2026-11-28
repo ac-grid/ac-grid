@@ -1,6 +1,6 @@
 # Why: main
 
-<!-- reasongraph:v1 generated 2026-11-22 — review before sharing; edit freely, edits are preserved -->
+<!-- reasongraph:v1 generated 2026-11-28 — review before sharing; edit freely, edits are preserved -->
 
 ## Intent
 Land the demo and E2E remediation onto main through develop, convert the stray virtual-scroll test plan into RFC-0038, specify P1 demo defects as umbrella RFC-0039 with children 0040–0042, and archive RFC-0001.
@@ -1532,3 +1532,35 @@ Status: discussed
 Touches: `.spec/rfc/0058-echarts-adapter-runtime-test.md`, `.spec/ROADMAP.md`, `.spec/TASK_TRACKING.md`
 
 代理将 RFC 0058 的交付记录、非演示 RFC 覆盖配置及归档状态一并更新。验证输出显示 8 项检查通过。
+
+### 提交已暂存测试文件的格式化 (updated)
+Status: agent-initiated
+Touches: `cov-comp-simple.test.ts`, `grouping.test.ts`
+
+代理提交了这两个已暂存文件的格式化更改。未讨论更具体的技术理由。
+
+### 重新生成站点文档索引 (updated)
+Status: agent-initiated
+Touches: `.wsx-press`
+
+代理重新生成站点文档索引并提交生成结果。
+
+### 提交 theme-base 的 tsbuildinfo 更新
+Status: agent-initiated
+Touches: `theme-base/**/*.tsbuildinfo`
+
+代理提交了 theme-base 的 tsbuildinfo 更新。未讨论更具体的技术理由。
+
+### Mark ISSUE_REGISTRY as stale when RFC entries cannot be verified
+Status: discussed
+Touches: `.spec/ISSUE_REGISTRY.md`
+
+The registry records RFCs only through RFC-0035, while RFC-0036 through RFC-0058 are missing. Their issue mappings and statuses could not be verified, so the registry was marked stale without adding unverified entries.
+
+### 通过 Specify 归档已完成的 RFC 并同步注册表状态
+Status: discussed
+Touches: `.spec/rfc/*`, `ROADMAP.md`, `ISSUE_REGISTRY.md`
+
+使用 Specify 将两个已验收的 RFC 标记为 Implemented 并归档，因为实现和验收证据已存在于远端主分支，且对应 issue 均已完成。Specify 未识别 ROADMAP 中的中文状态标签，因此需同步修正显示状态并更新注册表映射。
+
+Reviewer attention: 确认 RFC 状态、归档路径、ROADMAP 标签及注册表映射一致；确认同步检查通过。
