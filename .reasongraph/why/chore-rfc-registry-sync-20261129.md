@@ -94,3 +94,39 @@ Status: discussed
 Touches: `.reviewgraph/`
 
 ReviewGraph data is built outside the repository. Its `init` command aliases `install` and would modify agent MCP configuration, so the recorded approach uses `build` instead.
+
+### Set editor value and type before connecting the input
+Status: discussed
+Touches: `packages/core/src/components/Grid.wsx`, `packages/core/test/editing.test.ts`
+
+Grid passes `value` and `type` as attributes, but the editor reads them as properties during its initial render. Set both properties through the existing ref before the element connects so the input initializes with the correct value and type.
+
+### Remove data-wsx-key from cells while editing
+Status: discussed
+Touches: `packages/core/src/components/Grid.wsx`, `packages/core/test/editing.test.ts`
+
+WSX restores focus to the previously focused keyed element after rerender. An editing cell retaining `data-wsx-key` can reclaim focus from its input, so omit the key while editing.
+
+### Reject post-render input value assignment in CellEditor
+Status: discussed
+Touches: `packages/core/src/components/CellEditor.wsx`, `packages/core/test/editing.test.ts`
+
+Assigning `input.value` after rendering caused saved text to appear alongside the old text under load. With six-way concurrency, that approach failed 7/90 runs while the baseline failed 0/90, so the change was reverted.
+
+### Test the bug case before changing Grid behavior
+Status: discussed
+Touches: `packages/core/test/editing.test.ts`, `packages/core/test/keyboard-navigation-integration.test.ts`
+
+The bug test failed before the fix while two guard tests passed, confirming the tests distinguished the defect from existing behavior. The full core suite and two full end-to-end runs later passed.
+
+### Align RFC-0048 design with the Grid implementation
+Status: discussed
+Touches: `.spec/rfc/0048-enter-edit-focus-and-value.md`
+
+The documented design expected a `CellEditor.wsx` change, but the verified root causes and fix were in `Grid.wsx`. Update the design to match the implementation.
+
+### Create and approve an RFC before changing Grid editing behavior
+Status: discussed
+Touches: `.spec/rfc/0048-enter-edit-focus-and-value.md`, `.spec/rfc/0049-enter-trigger-without-keyboard-nav.md`
+
+Changing `Grid.wsx` alters product behavior, so the work was gated on RFC delivery and approval before implementation.
