@@ -1,21 +1,38 @@
 import "@ac-grid/core";
 import { defineComponent, h, onMounted, onUpdated, ref } from "vue";
-import type { PropType } from "vue";
+import type { PropType, VNode, VNodeProps } from "vue";
 import { syncGridProperties } from "@ac-grid/core";
 import type { ColumnDef, FrameworkGridProps } from "@ac-grid/core";
 
 export type AcGridProps<TData> = FrameworkGridProps<TData>;
 
-export const AcGrid = defineComponent({
+declare const acGridBrand: unique symbol;
+
+export interface AcGridComponent {
+  readonly [acGridBrand]: true;
+  new <TData = unknown>(props: AcGridProps<TData>): {
+    $props: VNodeProps & AcGridProps<TData>;
+  };
+  name: "AcGrid";
+}
+
+declare module "vue" {
+  export function h<TData>(
+    type: AcGridComponent,
+    props: VNodeProps & AcGridProps<TData>,
+  ): VNode;
+}
+
+const AcGridImpl = defineComponent({
   name: "AcGrid",
   props: {
-    data: { type: Array as PropType<any[]>, required: true },
+    data: { type: Array as PropType<unknown[]>, required: true },
     columns: {
-      type: Array as PropType<ColumnDef<any, any>[]>,
+      type: Array as PropType<ColumnDef<unknown, unknown>[]>,
       required: true,
     },
     gridProps: {
-      type: Object as PropType<FrameworkGridProps<any>["gridProps"]>,
+      type: Object as PropType<FrameworkGridProps<unknown>["gridProps"]>,
       default: () => ({}),
     },
   },
@@ -34,3 +51,6 @@ export const AcGrid = defineComponent({
     return () => h("wsx-ac-grid", { ref: element });
   },
 });
+
+export const AcGrid: AcGridComponent =
+  AcGridImpl as unknown as AcGridComponent;

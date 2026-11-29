@@ -42,6 +42,9 @@ importers:
       '@ac-grid/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@ac-grid/react':
+        specifier: workspace:*
+        version: link:../../packages/react
       '@ac-grid/theme-base':
         specifier: workspace:*
         version: link:../../packages/theme-base

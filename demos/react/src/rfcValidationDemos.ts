@@ -29,6 +29,7 @@ export const RFC_VALIDATION_ORDER = [
   "0014",
   "0015",
   "0016",
+  "0017",
   "0018",
   "0019",
   "0022",
@@ -627,6 +628,21 @@ export const RFC_VALIDATION_SPECS: Record<RfcValidationId, RfcValidationSpec> =
         });
         host.parentElement?.appendChild(button);
       },
+    },
+    "0017": {
+      id: "0017",
+      title: "Framework bindings",
+      multicaIssue: "DEV-19",
+      hint: "使用 @ac-grid/react 的 <AcGrid> 渲染数据与列，点击按钮更新 props 并保留同一 wsx-ac-grid 实例。",
+      rowCount: 0,
+      hideGrid: true,
+      showGlobalSearch: false,
+      columns: [],
+      buildOptions: (data, columns) => ({
+        data,
+        columns,
+        className: "h-full w-full",
+      }),
     },
     "0030": {
       id: "0030",

@@ -4,6 +4,7 @@ import "./App.css";
 import { createFormulaEngineFromMatrix, createGrid } from "@ac-grid/core";
 
 import { makeData } from "./stories/makeData";
+import { FrameworkBindingDemo } from "./FrameworkBindingDemo";
 import {
     DEMO_CLIPBOARD_COPY_EVENT,
     DEMO_CLIPBOARD_SOURCE_ID,
@@ -308,6 +309,7 @@ function App() {
                         </div>
                     ) : null}
 
+                    {rfcId === "0017" ? <FrameworkBindingDemo /> : null}
                     {rfcId === "0030" ? <FormulaSheet /> : null}
 
                     <div className="demo-toolbar">

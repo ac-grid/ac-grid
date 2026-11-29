@@ -8,12 +8,28 @@ interface Person {
   name: string;
 }
 
-declare const rows: Person[];
-declare const columns: ColumnDef<Person>[];
+interface Product {
+  sku: string;
+  price: number;
+}
 
-export const props: AcGridProps<Person> = { data: rows, columns };
-export const vnode = h(AcGrid, {
+declare const rows: Person[];
+declare const personColumns: ColumnDef<Person>[];
+declare const productColumns: ColumnDef<Product>[];
+
+export const props: AcGridProps<Person> = {
   data: rows,
-  columns,
+  columns: personColumns,
+};
+
+export const validVnode = h(AcGrid, {
+  data: rows,
+  columns: personColumns,
   gridProps: { sortingConfig: { enabled: true } },
+});
+
+// @ts-expect-error columns typed for Product must not match Person[] data
+export const invalidVnode = h(AcGrid, {
+  data: rows,
+  columns: productColumns,
 });
