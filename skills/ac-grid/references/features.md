@@ -29,6 +29,8 @@ Option keys for `createGrid`. Shapes come from `packages/core/src/utils/create-g
 | 0023 | Clipboard | `clipboard: { enabled: true, suppressClipboardApi, copyToClipboard, readFromClipboard, processCellForClipboard, processCellFromClipboard }`; Ctrl/Cmd+C copies the clicked cell, Ctrl/Cmd+V pastes from it |
 | 0029 | Integrated charts | `enableCharts: true`, `rangeSelection: { enabled: true }`, and `setupIntegratedCharts(grid, { adapter })`; create bar, line, or pie chart from selected range |
 | 0030 | Formulas | `createFormulaEngineFromMatrix(matrix)` then `engine.getValue(row, col)`; cycles return `#CYCLE!` |
+| 0033 | E2E test infrastructure | Playwright browser test harness in `demos/react` (`pnpm test:e2e`) with deterministic fixture data and completed-RFC coverage checks |
+| 0035 | RFC-0010 E2E coverage | Browser E2E validation for RFC-0010 grouping, count/avg/sum aggregations, and expand/collapse controls (`/?rfc=0010`) |
 | 0047 | Sorting disable | `sorting: { enabled: false }` turns sorting off for every column: header clicks do not reorder rows and no sort indicator renders |
 | 0048 | Enter edit focus and value | Enter opens text, number, or date editor with focus and original value preserved |
 | 0049 | Enter edit trigger without keyboard navigation | `editTrigger: "enter"` or `"both"` starts edit when keyboard navigation is disabled |
