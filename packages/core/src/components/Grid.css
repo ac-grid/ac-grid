@@ -499,6 +499,30 @@
   border: 0;
 }
 
+.ac-grid .grid-tree-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ac-grid .grid-tree-toggle,
+.ac-grid .grid-tree-spacer {
+  display: inline-flex;
+  flex: 0 0 16px;
+  width: 16px;
+  align-items: center;
+  justify-content: center;
+}
+
+.ac-grid .grid-tree-toggle {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
 @media (forced-colors: active) {
   .ac-grid :focus-visible {
     outline-color: Highlight;
