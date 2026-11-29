@@ -108,6 +108,7 @@ import { themeManager } from "@ac-grid/theme-base";
 import { getNextCellPosition, type KeyboardNavigationMode } from "../utils/keyboard-navigation";
 import type { GridState, GridStateKey, GridStatePatch, GridStatePersistence } from "../types/grid-state";
 import { DEFAULT_GRID_STATE, deserializeGridState, mergeGridState, serializeGridState } from "../utils/grid-state";
+import { createTreeData, type TreeDataModel, type TreeDataPath } from "../utils/tree-data";
 
 /** 默认列宽信息，保证 table.getState().columnSizingInfo 永不为 undefined，避免 "reading 'isResizingColumn'" 报错 */
 const DEFAULT_COLUMN_SIZING_INFO = {
@@ -136,6 +137,9 @@ export interface GridProps<TData extends { userId?: string }> {
     ariaLabel?: string;
     /** Optional additional description for the grid. */
     ariaDescription?: string;
+    treeData?: boolean;
+    getDataPath?: TreeDataPath<TData>;
+    autoGroupColumnDef?: ColumnDef<TData, any>;
 }
 
 /**
@@ -145,6 +149,26 @@ export interface GridProps<TData extends { userId?: string }> {
 export class Grid extends LightComponent {
     private _statePersistence?: GridStatePersistence;
     private restoredState = false;
+    private _treeData = false;
+    private _getDataPath?: TreeDataPath<any>;
+    private _autoGroupColumnDef?: ColumnDef<any, any>;
+    private treeModel?: TreeDataModel;
+
+    public get treeData(): boolean { return this._treeData; }
+    public set treeData(value: boolean) {
+        this._treeData = Boolean(value);
+        this.updateTable();
+    }
+    public get getDataPath(): TreeDataPath<any> | undefined { return this._getDataPath; }
+    public set getDataPath(value: TreeDataPath<any> | undefined) {
+        this._getDataPath = value;
+        this.updateTable();
+    }
+    public get autoGroupColumnDef(): ColumnDef<any, any> | undefined { return this._autoGroupColumnDef; }
+    public set autoGroupColumnDef(value: ColumnDef<any, any> | undefined) {
+        this._autoGroupColumnDef = value;
+        this.updateTable();
+    }
 
     public get statePersistence(): GridStatePersistence | undefined { return this._statePersistence; }
     public set statePersistence(value: GridStatePersistence | undefined) { this._statePersistence = value; }
@@ -489,6 +513,24 @@ export class Grid extends LightComponent {
         const rowIndex = rows.findIndex((row) => row.id === currentCell.rowId);
         const columnIndex = columns.findIndex((column) => column.id === currentCell.columnId);
         if (rowIndex < 0 || columnIndex < 0) return;
+
+        if (this.treeModel && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
+            const row = rows[rowIndex];
+            if (row.getCanExpand() && event.key === "ArrowRight" && !row.getIsExpanded()) {
+                event.preventDefault();
+                row.toggleExpanded(true);
+                this.updateVirtualization();
+                this.rerender();
+                return;
+            }
+            if (row.getCanExpand() && event.key === "ArrowLeft" && row.getIsExpanded()) {
+                event.preventDefault();
+                row.toggleExpanded(false);
+                this.updateVirtualization();
+                this.rerender();
+                return;
+            }
+        }
 
         if (event.key === "Escape") {
             if (isEditor && !editing) return;
@@ -1202,6 +1244,33 @@ export class Grid extends LightComponent {
         return rowModel?.rows ?? [];
     }
 
+    private renderTreeCell(row: import("@tanstack/table-core").Row<any>, value: unknown) {
+        const info = this.treeModel?.getNodeInfo(row.original);
+        if (!info) return value;
+        const label = info.synthetic ? info.label : value;
+        return (
+            <div className="grid-tree-cell" style={`padding-left: ${info.depth * 20}px`}>
+                {row.getCanExpand() ? (
+                    <button
+                        type="button"
+                        className="grid-tree-toggle"
+                        aria-label={`${row.getIsExpanded() ? "Collapse" : "Expand"} ${info.label}`}
+                        aria-expanded={row.getIsExpanded() ? "true" : "false"}
+                        onClick={(event: MouseEvent) => {
+                            event.stopPropagation();
+                            row.toggleExpanded();
+                            this.updateVirtualization();
+                            this.rerender();
+                        }}
+                    >
+                        {row.getIsExpanded() ? "▼" : "▶"}
+                    </button>
+                ) : <span className="grid-tree-spacer" />}
+                <span>{label as any}</span>
+            </div>
+        );
+    }
+
     private applyPaginationChange(next: PaginationState) {
         if (
             next.pageIndex === this.pagination.pageIndex &&
@@ -1605,6 +1674,25 @@ export class Grid extends LightComponent {
 
         // Add selection column if enabled
         let tableColumns = this._columns;
+        const treeGroupColumnId = this._treeData && this._autoGroupColumnDef
+            ? (this._autoGroupColumnDef.id ?? "__tree")
+            : undefined;
+        if (this._treeData) {
+            if (!this._getDataPath) {
+                throw new TypeError("getDataPath is required when treeData is enabled");
+            }
+            this.treeModel = createTreeData(this.gridData, this._getDataPath);
+            if (this._autoGroupColumnDef) {
+                const groupColumn: ColumnDef<any, any> = {
+                    ...this._autoGroupColumnDef,
+                    id: treeGroupColumnId,
+                    accessorFn: (row) => this.treeModel?.getNodeInfo(row)?.label,
+                };
+                tableColumns = [groupColumn, ...tableColumns.filter((column) => column.id !== treeGroupColumnId)];
+            }
+        } else {
+            this.treeModel = undefined;
+        }
         if (hasSelectionCheckbox) {
             const selectionCol: ColumnDef<any, any> = {
                 id: 'selection',
@@ -1665,10 +1753,15 @@ export class Grid extends LightComponent {
         );
 
         this.table = createTable({
-            data: this.gridData,
+            data: this.treeModel?.rows ?? this.gridData,
             columns: columnsWithGrouping,
             getCoreRowModel: getCoreRowModel(),
             getSortedRowModel: getSortedRowModel(),
+            ...(this.treeModel && {
+                getSubRows: this.treeModel.getSubRows,
+                getRowId: this.treeModel.getRowId,
+                getExpandedRowModel: getExpandedRowModel(),
+            }),
             ...(this._sortingConfigIsSet &&
                 this._sortingConfig.enabled === false && {
                     enableSorting: false,
@@ -1706,15 +1799,17 @@ export class Grid extends LightComponent {
             }),
             state: {
                 columnOrder:
-                    hasSelectionCheckbox && !this.columnOrder.includes("selection")
-                        ? ["selection", ...this.columnOrder]
-                        : this.columnOrder,
+                    [
+                        ...(treeGroupColumnId && !this.columnOrder.includes(treeGroupColumnId) ? [treeGroupColumnId] : []),
+                        ...(hasSelectionCheckbox && !this.columnOrder.includes("selection") ? ["selection"] : []),
+                        ...this.columnOrder,
+                    ],
                 sorting: this.sorting,
                 ...(isFilteringEnabled && {
                     columnFilters: this.columnFiltersArray,
                     globalFilter: this.globalFilter,
                 }),
-                ...(isGroupingEnabled && {
+                ...((isGroupingEnabled || this.treeModel) && {
                     grouping: this.grouping,
                     expanded: this.expanded === false ? {} : this.expanded,
                 }),
@@ -1756,7 +1851,7 @@ export class Grid extends LightComponent {
                     this.updateTable();
                 },
             }),
-            ...(isGroupingEnabled && {
+            ...((isGroupingEnabled || this.treeModel) && {
                 onExpandedChange: (updater) => {
                     const newExpanded = typeof updater === "function" ? updater(this.expanded) : updater;
                     this.applyExpandedChange(newExpanded);
@@ -1849,7 +1944,9 @@ export class Grid extends LightComponent {
                     this.updateVirtualization();
                 },
             }),
-            getRowId: (row) => row.userId || String(Math.random()),
+            getRowId: this.treeModel
+                ? this.treeModel.getRowId
+                : (row) => row.userId || String(Math.random()),
             onStateChange: () => {},
             renderFallbackValue: null,
         });
@@ -1941,6 +2038,9 @@ export class Grid extends LightComponent {
         const headerGroups = this.table.getHeaderGroups();
         const allRows = this.getDisplayRows();
         const rowIndexes = new Map(allRows.map((row, index) => [row.id, index]));
+        const treeLabelColumnId = this._autoGroupColumnDef
+            ? (this._autoGroupColumnDef.id ?? "__tree")
+            : (this._columns[0]?.id ?? (this._columns[0] as { accessorKey?: string } | undefined)?.accessorKey);
         let visibleRows = allRows;
         let paddingTop = 0;
         let paddingBottom = 0;
@@ -2348,11 +2448,11 @@ export class Grid extends LightComponent {
                             return (
                             <div
                                 key={`${rowIndex}-${row.id}`}
-                                className={`grid-row ${row.getIsGrouped() ? 'grid-row-grouped' : ''} ${isDraggingRow ? 'dragging' : ''} ${isDragOverRow ? 'drag-over' : ''}`}
+                                className={`grid-row ${row.getIsGrouped() ? 'grid-row-grouped' : ''} ${this.treeModel ? 'grid-row-tree' : ''} ${isDraggingRow ? 'dragging' : ''} ${isDragOverRow ? 'drag-over' : ''}`}
                                 role="row"
                                 aria-rowindex={(rowIndexes.get(row.id) ?? rowIndex) + headerGroups.length + 1}
                                 aria-selected={row.getIsSelected() ? "true" : "false"}
-                                aria-expanded={row.getIsGrouped() ? (row.getIsExpanded() ? "true" : "false") : undefined}
+                                aria-expanded={row.getCanExpand() ? (row.getIsExpanded() ? "true" : "false") : undefined}
                                 data-row-id={row.id}
                                 data-selected={row.getIsSelected() ? "true" : "false"}
                                 onClick={(e: MouseEvent) => {
@@ -2459,6 +2559,11 @@ export class Grid extends LightComponent {
                                         );
                                     }
 
+                                    if (this.treeModel && cell.column.id === treeLabelColumnId) {
+                                        const info = this.treeModel.getNodeInfo(row.original);
+                                        rendered = this.renderTreeCell(row, info?.synthetic ? info.label : rendered);
+                                    }
+
                                     const column = cell.column;
                                     const isPinnedLeft = column.getIsPinned() === 'left';
                                     const isPinnedRight = column.getIsPinned() === 'right';
@@ -2470,8 +2575,10 @@ export class Grid extends LightComponent {
 
                                     const columnDef = column.columnDef as ColumnDef<unknown>;
                                     const editingActive = this.isEditingEnabled();
+                                    const treeNode = this.treeModel?.getNodeInfo(row.original);
                                     const cellEditable =
                                         editingActive &&
+                                        !treeNode?.synthetic &&
                                         isColumnEditable(columnDef, editingActive);
                                     const isEditing =
                                         cellEditable &&
@@ -2667,8 +2774,7 @@ export class Grid extends LightComponent {
         if (!this._virtualizationConfig.enabled || !bodyScrollElement) {
             return;
         }
-        const rm = this.table?.getFilteredRowModel();
-        const rowCount = rm?.rows?.length ?? 0;
+        const rowCount = this.getDisplayRows().length;
         if (rowCount === 0) {
             return;
         }
@@ -2927,9 +3033,10 @@ export class Grid extends LightComponent {
 
         // Update internal data
         if (row) {
+            const index = this.treeModel ? this._data.indexOf(row.original) : row.index;
             const nextData = [...this.gridData];
-            const original = nextData[row.index];
-            if (original && typeof original === "object") {
+            const original = this.treeModel ? this._data[index] : nextData[row.index];
+            if (index >= 0 && original && typeof original === "object") {
                 const updated = { ...original };
                 const path = columnId.split(".");
                 let target = updated;
@@ -2938,7 +3045,7 @@ export class Grid extends LightComponent {
                     target = target[key];
                 }
                 target[path[path.length - 1]] = coercedValue;
-                nextData[row.index] = updated;
+                nextData[index] = updated;
                 this._data = nextData;
                 this.gridData = nextData;
             }

@@ -13,8 +13,9 @@ import type { GridGroupingConfig } from "./grouping";
 import type { GridI18nConfig } from "./i18n";
 import type { GridStatePersistence } from "./grid-state";
 import type { KeyboardNavigationMode } from "../utils/keyboard-navigation";
+import type { TreeDataPath } from "../utils/tree-data";
 
-export interface GridConfiguration {
+export interface GridConfiguration<TData = unknown> {
   sortingConfig?: {
     enabled?: boolean;
     multiColumn?: boolean;
@@ -31,6 +32,9 @@ export interface GridConfiguration {
   pinningConfig?: GridPinningConfig;
   editingConfig?: GridEditingConfig;
   groupingConfig?: GridGroupingConfig;
+  treeData?: boolean;
+  getDataPath?: TreeDataPath<TData>;
+  autoGroupColumnDef?: ColumnDef<TData>;
   i18nConfig?: GridI18nConfig;
   statePersistence?: GridStatePersistence;
   className?: string;
@@ -43,5 +47,5 @@ export interface GridConfiguration {
 export interface FrameworkGridProps<TData> {
   data: TData[];
   columns: ColumnDef<TData, any>[];
-  gridProps?: GridConfiguration;
+  gridProps?: GridConfiguration<TData>;
 }

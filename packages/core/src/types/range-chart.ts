@@ -1,5 +1,6 @@
 import type { CellRange } from "./range-selection";
 import type { GridState, GridStateKey, GridStatePatch } from "./grid-state";
+import type { ColumnDef } from "./column";
 
 export interface RangeChartColumn {
   id: string;
@@ -20,6 +21,9 @@ export interface GridChartThemeOverrides {
 }
 
 export interface GridElement extends HTMLElement {
+  treeData: boolean;
+  getDataPath?: (data: unknown) => string[];
+  autoGroupColumnDef?: ColumnDef<unknown>;
   enableCharts: boolean;
   chartThemeOverrides?: GridChartThemeOverrides;
   getCellRanges(): CellRange[];

@@ -23,6 +23,7 @@ import type { GridRangeSelectionConfig } from "../types/range-selection";
 import type { GridChartThemeOverrides, GridElement } from "../types/range-chart";
 import type { KeyboardNavigationMode } from "./keyboard-navigation";
 import type { GridStatePersistence } from "../types/grid-state";
+import type { TreeDataPath } from "./tree-data";
 
 export interface CreateGridOptions<TData extends { userId?: string }> {
   /**
@@ -77,6 +78,12 @@ export interface CreateGridOptions<TData extends { userId?: string }> {
    * 行分组与展开配置（RFC-0010）
    */
   grouping?: GridGroupingConfig;
+  /** Build expandable hierarchy rows from each record's path (RFC-0020). */
+  treeData?: boolean;
+  /** Stable path segments that identify a record's place in the tree (RFC-0020). */
+  getDataPath?: TreeDataPath<TData>;
+  /** Optional column definition for the tree label and expansion control (RFC-0020). */
+  autoGroupColumnDef?: ColumnDef<TData>;
   /** Clipboard copy and paste (RFC-0023). */
   clipboard?: GridClipboardConfig<TData>;
   /** Cell range selection (RFC-0022). */
@@ -221,6 +228,12 @@ export function createGrid<TData extends { userId?: string }>(
 
   if (grouping) {
     gridElement.groupingConfig = grouping;
+  }
+
+  if (options.treeData) {
+    gridElement.treeData = true;
+    gridElement.getDataPath = options.getDataPath;
+    gridElement.autoGroupColumnDef = options.autoGroupColumnDef;
   }
 
   if (clipboard) {
