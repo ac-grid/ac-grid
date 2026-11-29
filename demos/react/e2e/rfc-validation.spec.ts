@@ -918,3 +918,43 @@ test("RFC-0014 exports selected rows and requested columns without headers", asy
     const csv = await readFile((await download.path())!, "utf8");
     expect(csv).toBe(expectedName);
 });
+
+test("RFC-0017 renders rows and columns through the React adapter and updates props on the same custom element", async ({ page }) => {
+    await page.goto("/?rfc=0017");
+    const grid = page.locator("wsx-ac-grid");
+    await expect(grid.locator(".grid-row")).toHaveCount(2, { timeout: 15_000 });
+    await expect(grid.locator(".grid-header-cell").nth(0)).toContainText("Name");
+    await expect(grid.locator(".grid-header-cell").nth(1)).toContainText("Role");
+    await expect(grid.locator(".grid-row").nth(0)).toContainText("Ada Lovelace");
+    await expect(grid.locator(".grid-row").nth(1)).toContainText("Alan Turing");
+
+    // Mark the mounted custom element instance before updating props
+    await grid.evaluate((element) => {
+        (element as HTMLElement & { __rfc0017SameElement?: boolean }).__rfc0017SameElement = true;
+    });
+    expect(
+        await grid.evaluate((element) => Boolean((element as HTMLElement & { paginationConfig?: unknown }).paginationConfig)),
+    ).toBe(true);
+
+    await page.getByTestId("framework-update-props").click();
+
+    await expect(grid.locator(".grid-header-cell").nth(0)).toContainText("Full Name");
+    await expect(grid.locator(".grid-row").nth(0)).toContainText("Grace Hopper");
+    await expect(grid.locator(".grid-row").nth(1)).toContainText("Linus Torvalds");
+
+    // Verify the exact same custom element instance was preserved and removed gridProps keys were cleared
+    const postUpdate = await grid.evaluate((element) => {
+        const el = element as HTMLElement & {
+            __rfc0017SameElement?: boolean;
+            paginationConfig?: unknown;
+        };
+        return {
+            sameElement: el.__rfc0017SameElement === true,
+            paginationConfig: el.paginationConfig,
+        };
+    });
+    expect(postUpdate).toEqual({
+        sameElement: true,
+        paginationConfig: undefined,
+    });
+});
