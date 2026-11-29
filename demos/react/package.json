@@ -16,6 +16,7 @@
     "dependencies": {
         "@ac-grid/charts": "workspace:*",
         "@ac-grid/core": "workspace:*",
+        "@ac-grid/react": "workspace:*",
         "@ac-grid/theme-base": "workspace:*",
         "@ac-grid/theme-default": "workspace:*",
         "react": "^18.3.1",

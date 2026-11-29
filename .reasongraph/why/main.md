@@ -1,6 +1,6 @@
 # Why: main
 
-<!-- reasongraph:v1 generated 2026-11-28 — review before sharing; edit freely, edits are preserved -->
+<!-- reasongraph:v1 generated 2026-11-29 — review before sharing; edit freely, edits are preserved -->
 
 ## Intent
 Land the demo and E2E remediation onto main through develop, convert the stray virtual-scroll test plan into RFC-0038, specify P1 demo defects as umbrella RFC-0039 with children 0040–0042, and archive RFC-0001.
@@ -1564,3 +1564,123 @@ Touches: `.spec/rfc/*`, `ROADMAP.md`, `ISSUE_REGISTRY.md`
 使用 Specify 将两个已验收的 RFC 标记为 Implemented 并归档，因为实现和验收证据已存在于远端主分支，且对应 issue 均已完成。Specify 未识别 ROADMAP 中的中文状态标签，因此需同步修正显示状态并更新注册表映射。
 
 Reviewer attention: 确认 RFC 状态、归档路径、ROADMAP 标签及注册表映射一致；确认同步检查通过。
+
+### Generate API reference from all public exports and fail builds for missing pages
+Status: discussed
+Touches: `.spec/rfc/0051-api-reference-docs.md`, `index.ts`
+
+API 参考需覆盖入口文件的全部 61 项导出，并在文档缺页时令构建失败。该验收方式让公开 API 覆盖可检查，避免文档悄然落后于导出。
+
+### Tie feature guides to existing demos or end-to-end examples
+Status: discussed
+Touches: `.spec/rfc/0052-feature-guides.md`
+
+首批指南覆盖编辑、键盘导航、分页和虚拟滚动，并要求示例对应已有 demo 或端到端用例。这样指南内容能关联到可验证的功能行为。
+
+### Validate README links, workspace packages, and roadmap status
+Status: discussed
+Touches: `.spec/rfc/0053-readme-refresh.md`, `README.md`, `README.zh-CN.md`, `pnpm-workspace.yaml`, `.spec/ROADMAP.md`
+
+README 刷新需通过链接检查，包列表需匹配 pnpm 工作区，功能状态需匹配 roadmap。检查时发现根目录没有 ROADMAP.md，而两个 README 都链接到它；根 README 还列出不存在的 packages/ac-grid-react。
+
+### 在 RFC-0012 Enter 编辑端到端用例中断言焦点和原值
+Status: discussed
+Touches: `demos/react/e2e/rfc-validation.spec.ts`
+
+仅断言编辑器可见无法发现输入框丢失原值的问题。用例增加聚焦和原值断言，以覆盖实际编辑行为。
+
+Reviewer attention: 双击编辑用例仍只断言编辑器可见；确认是否也应覆盖原值。
+
+### Keep the RFC roadmap deletion when resolving the .spec cleanup conflict
+Status: discussed
+Touches: `.spec/rfc/roadmap.md`
+
+The cleanup change removed this superseded roadmap file. The conflict resolution preserved that deletion, and the Specify sync check passed.
+
+### Keep RFC-0030 out of Grid formula integration
+Status: discussed
+Touches: `demos/react/src/App.tsx`, `demos/react/src/rfcValidationDemos.ts`, `demos/react/e2e/rfc-validation.spec.ts`, `.spec/rfc/0036-demo-quality-remediation.md`
+
+RFC-0030 scopes the formula engine as standalone and does not promise Grid integration. Its demo now exercises the real engine through interactive formula input instead of showing a formula result outside an unrelated grid.
+
+### Preserve column drag nodes during drag-state updates
+Status: discussed
+Touches: `packages/core/src/components/Grid.wsx`, `demos/react/e2e/rfc-validation.spec.ts`, `.spec/rfc/0036-demo-quality-remediation.md`
+
+Reactive drag-state updates could rerender and replace the header node during a native drag, matching intermittent reorder failures. The drag fields were changed to plain fields, with drag classes updated directly on the DOM. Mid-drag feedback assertions were added; 40 parallel load tests, then twelve full runs of 30 tests, passed.
+
+### 删除经 CodeGraph 和源码核实的不可达分支
+Status: directed
+Touches: `packages/core/src/utils/a1-notation.ts`, `packages/core/src/utils/flex-render.ts`, `packages/core/src/utils/formula-graph.ts`, `packages/core/src/utils/formula-parser.ts`, `packages/core/src/utils/pinning-utils.ts`, `packages/core/src/i18n/manager.ts`
+
+这些分支由前置校验或同一函数内的初始化保证不可达。删除它们后，全量单元测试通过；CodeGraph 调用关系和源码检查也确认相关函数仍有实际调用。
+
+### 为所有 core TypeScript 源文件强制 100% 覆盖率
+Status: discussed
+Touches: `packages/core/vite.config.ts`
+
+纯 TypeScript 源文件的语句、分支、函数和行覆盖率均达到 100% 后，将该阈值加入配置。通过临时将范围指向 `.wsx` 文件确认阈值会失败，避免配置成为空检查。
+
+### 为覆盖率阻塞项和测试发现的组件缺陷建立 GitHub issues
+Status: directed
+Touches: `packages/core/src/components/PaginationControls.wsx`, `packages/core/src/components/Dropdown.wsx`, `packages/core/src/components/FilterInput.wsx`, `packages/core/src/components/FilterMenu.wsx`, `packages/core/src/components/FilterIcon.wsx`, `packages/core/src/components/GlobalSearch.wsx`, `packages/core/src/components/SortingIndicator.wsx`, `packages/core/src/components/SelectionCheckbox.wsx`, `packages/core/src/components/Grid.wsx`, `packages/core/src/utils/flex-render.ts`
+
+为 `.wsx` 覆盖率工具链阻塞和测试发现的组件行为问题建立 issues。已记录分页回调绑定、无效 `requestUpdate()` 调用、状态回调 setter、未接线的筛选处理器、空渲染导致的异常，以及自定义元素属性处理问题；这些问题尚未修复。
+
+### 保持 `.wsx` 覆盖率工具链阻塞为待决问题
+Status: discussed
+Touches: `packages/core/vite.config.ts`, `packages/core/src/components/*.wsx`
+
+`@wsxjs/wsx-vite-plugin` 转换产物没有 source map，并内联 Babel 装饰器 helper；覆盖率因此统计无法由组件测试触达的生成代码。未添加忽略或豁免，问题留待工具链方案决定。
+
+### Remove RFC-0014 from the pending E2E feature list after adding its test
+Status: discussed
+Touches: `demos/react/e2e/coverage.spec.ts`, `demos/react/e2e/feature-matrix.json`, `demos/react/e2e/rfc-validation.spec.ts`
+
+RFC-0014 已有 CSV 导出端到端用例，因此不应继续列为待覆盖功能。更新待办矩阵后，覆盖率守卫的全部 7 项检查通过。
+
+### Seed editor value and type through Grid ref before connection
+Status: discussed
+Touches: `packages/core/src/components/Grid.wsx`
+
+Grid sets the editor's value and type properties through its ref before the custom element connects. This avoids relying on JSX attributes that CellEditor does not read as properties, and avoids writing input.value after rendering, which caused intermittent duplicate text during save tests.
+
+Considered/rejected: Writing input.value in a requestAnimationFrame or seeding through CellEditor caused stress-test failures; passing attributes alone left the editor value empty.
+
+### Handle Enter edit trigger on the cell when keyboard navigation is disabled
+Status: directed
+Touches: `packages/core/src/components/Grid.wsx`, `packages/core/test/editing.test.ts`
+
+The cell handles Enter when keyboard navigation is disabled and the configured edit trigger supports Enter. This preserves the configured edit behavior while leaving centralized grid key handling responsible when keyboard navigation is enabled.
+
+Considered/rejected: Changing the default edit trigger would alter behavior for all callers that omit editTrigger; the fix keeps the documented doubleClick default.
+
+### Set editTrigger explicitly in the keyboard navigation integration test
+Status: directed
+Touches: `packages/core/test/keyboard-navigation-integration.test.ts`
+
+The test now configures editTrigger as both so its Enter assertion matches the documented default and the behavior it intends to cover.
+
+### Verify CellEditor type attribute handling before changing it
+Status: discussed
+Touches: `packages/core/src/components/CellEditor.wsx`
+
+The `if (el.type)` condition may always pass because the getter defaults to `text`, potentially overwriting `_type`. This concern was identified by inspection only and was not verified or fixed.
+
+### Cover original value on the double-click editing path
+Status: discussed
+Touches: `demos/react/e2e/rfc-validation.spec.ts`
+
+The double-click case checks editor visibility but not preservation of the original value. Since it uses the same CellEditor, adding a value assertion would cover the same failure mode; no such assertion was added.
+
+### Keep archived RFC-0034 coverage path failure unresolved
+Status: discussed
+Touches: `demos/react/e2e/coverage.spec.ts`
+
+The coverage spec references RFC-0034 at its pre-archive path and fails with `ENOENT` after the RFC moved under `completed/`. The path was identified but left unchanged.
+
+### Use RFC-numbered titles and include RFC path, status, and scope in issue descriptions
+Status: discussed
+Touches: `.spec/rfc/0050-*.md`, `.spec/rfc/0051-*.md`, `.spec/rfc/0052-*.md`, `.spec/rfc/0053-*.md`
+
+Issue titles follow the existing `RFC-00NN: Name` convention. Descriptions identify the RFC file, its status, and scope to keep issue tracking tied to the specification.
