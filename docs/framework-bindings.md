@@ -67,3 +67,9 @@ Pass grid configuration properties through `gridProps`. The adapters type this o
 ```
 
 The explicit `data` and `columns` inputs take precedence over matching properties in `gridProps`. The adapter does not remount the custom element when inputs change.
+
+### Change detection and `gridProps` updates
+
+- Pass new array references when updating `data` or `columns` (for example `[...rows, nextRow]` rather than mutating `rows.push(nextRow)` in place). Adapters synchronize on reference changes.
+- Removed keys in `gridProps` are reset to `undefined` on the underlying `wsx-ac-grid` element.
+- Passing an inline `gridProps` object skips re-assigning keys whose values are unchanged (`Object.is`), though memoizing nested config objects avoids unnecessary setter work.

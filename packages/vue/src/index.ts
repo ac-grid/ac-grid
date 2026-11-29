@@ -9,7 +9,7 @@ export type AcGridProps<TData> = FrameworkGridProps<TData>;
 export const AcGrid = defineComponent({
   name: "AcGrid",
   props: {
-    data: { type: Array as PropType<{ userId?: string }[]>, required: true },
+    data: { type: Array as PropType<any[]>, required: true },
     columns: {
       type: Array as PropType<ColumnDef<any, any>[]>,
       required: true,
