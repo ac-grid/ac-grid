@@ -283,9 +283,9 @@ AC Grid 致力于成为 **基于 Web Components 标准的高性能数据表格�
 
 | 功能 | RFC | 状态 |
 | :--- | :--- | :--- |
-| E2E 测试基础设施 | [0033](./rfc/0033-e2e-test-infrastructure.md) | 📝 草稿 |
+| E2E 测试基础设施 | [0033](rfc/completed/0033-e2e-test-infrastructure.md) | ✔️ 已完成 |
 | 已完成 RFC 演示验收矩阵 | [0034](rfc/completed/0034-rfc-demo-acceptance-matrix.md) | ✔️ 已完成 |
-| RFC-0010 E2E 覆盖闭环 | [0035](./rfc/0035-rfc-0010-e2e-coverage.md) | ✔️ 已完成 |
+| RFC-0010 E2E 覆盖闭环 | [0035](rfc/completed/0035-rfc-0010-e2e-coverage.md) | ✔️ 已完成 |
 
 ### Community 补齐（v0.4.0–v0.5.0，原「未来版本」）
 
@@ -482,7 +482,7 @@ MIT License
 | 0042 | [Empty and loading overlay theme (child of 0039)](rfc/0042-overlay-theme.md) | Approved |
 | 0043 | [Full coverage to 100% (Umbrella)](rfc/0043-coverage-100-umbrella.md) | Approved |
 | 0044 | [Unit coverage for logic modules (child of 0043)](rfc/completed/0044-unit-coverage-logic.md) | Implemented |
-| 0045 | [E2E coverage of P0, P1 and P2 features (child of 0043)](rfc/0045-e2e-coverage-collection.md) | Approved |
+| 0045 | [E2E coverage of P0, P1 and P2 features (child of 0043)](rfc/completed/0045-e2e-coverage-collection.md) | Implemented |
 | 0046 | [Unit coverage for components (child of 0043)](rfc/0046-component-coverage-closure.md) | Approved |
 | 0047 | [Honor sorting.enabled=false in Grid](rfc/completed/0047-sorting-enabled-config.md) | Implemented |
 | 0048 | [Enter 进入编辑时输入框聚焦并显示原值](rfc/completed/0048-enter-edit-focus-and-value.md) | Implemented |
@@ -492,3 +492,7 @@ MIT License
 | 0052 | [已实现功能的使用指南 (child of 0050)](rfc/0052-feature-guides.md) | Draft |
 | 0053 | [根 README 与文档索引更新 (child of 0050)](rfc/0053-readme-refresh.md) | Draft |
 | 0054 | [PaginationControls 动态更新自定义 i18n](rfc/completed/0054-pagination-i18n-after-connection.md) | Implemented |
+| 0055 | [修复 Dependabot 依赖漏洞告警](rfc/completed/0055-dependency-security-alerts.md) | Implemented |
+| 0056 | [Select-all handler error and RFC-0007 E2E render race](rfc/completed/0056-select-all-handler-and-e2e-render-race.md) | Implemented |
+| 0057 | [apps/site typecheck, lint and test failures](rfc/completed/0057-site-checks-green.md) | Implemented |
+| 0058 | [Runtime test of the ECharts adapter on ECharts 6](rfc/completed/0058-echarts-adapter-runtime-test.md) | Implemented |

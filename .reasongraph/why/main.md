@@ -1,6 +1,6 @@
 # Why: main
 
-<!-- reasongraph:v1 generated 2026-11-09 — review before sharing; edit freely, edits are preserved -->
+<!-- reasongraph:v1 generated 2026-11-28 — review before sharing; edit freely, edits are preserved -->
 
 ## Intent
 Land the demo and E2E remediation onto main through develop, convert the stray virtual-scroll test plan into RFC-0038, specify P1 demo defects as umbrella RFC-0039 with children 0040–0042, and archive RFC-0001.
@@ -545,11 +545,11 @@ Touches: `packages/core/src/components/Grid.wsx`, `packages/core/test/editing.te
 
 关闭键盘导航时，网格级 `handleGridKeyDown` 会提前返回，导致 `editTrigger: "enter"` 和 `"both"` 无效。单元格 `onKeyDown` 只在键盘导航关闭时处理该 Enter 行为；导航开启时仍由网格级处理，避免重复触发。新增行为用例覆盖未启用导航、`doubleClick` 和导航开启的情形；核心全量单测 52 个文件、524 个测试通过。
 
-### 补充双击编辑路径的原值断言
+### 聚焦复选框时强制网格立即重绘
 Status: discussed
-Touches: `demos/react/e2e/rfc-validation.spec.ts`
+Touches: `packages/core/src/components/SelectionCheckbox.wsx`
 
-Enter 与双击共用 CellEditor，双击路径也可能受到原值初始化问题影响；现有双击用例只检查编辑器可见，未检查原值。补充断言尚未实施。
+wsx-core 会在输入框保持焦点时延迟父组件重绘，使选择状态暂时无法从 DOM 观察，也会让浏览器点击因按下节点被替换而丢失。为复选框输入框设置 `data-wsx-force-render`，让选择状态及时反映到行和复选框。风险是立即替换 DOM 可能丢失焦点，因此同时验证并实现焦点恢复。
 
 ### 将开发者 API 参考文档与 RFC-0047 分开
 Status: discussed
@@ -748,9 +748,11 @@ All four RFCs remain Draft, so implementation does not begin before approval.
 
 ### Use explicit paths for commits and review hook-generated digest changes
 Status: discussed
-Touches: `.reasongraph/why/main.md`, `.spec/ROADMAP.md`, `.spec/TASK_TRACKING.md`, `.spec/rfc/0048-enter-edit-focus-and-value.md`, `.spec/rfc/0049-enter-trigger-without-keyboard-nav.md`
+Touches: `.reasongraph/why/main.md`, `grid-state.test.ts`, `mergeGridState`
 
-Commits should stage only named paths so unrelated workspace changes are not swept in. The hook-generated ReasonGraph digest requires diff review before deciding whether to include it.
+提交使用路径限定，仅包含目标文件；未混入已暂存的其他内容。处于 review 中的 ReasonGraph digest 保持未改动。
+
+Risk: 提交推送同时包含本地此前领先的三个提交；其文件范围经路径限定。
 
 ### Keep unapproved RFC issues in backlog without assignees
 Status: discussed
@@ -1123,3 +1125,442 @@ Touches: `.spec/multica-skills/*`, `.agents/skills/multica-*`, `.birdify/constra
 The agent moved the three versioned Multica skill references and their README into the repository’s canonical skills directory. It updated 29 Birdify constraint references to the new paths; the old-path search returned zero matches.
 
 Risk: The moves are staged, while the Birdify catalog changes are unstaged; they need deliberate staging before commit.
+
+### Measure RFC-0044 coverage against actual execution data
+Status: discussed
+Touches: `packages/core/src/utils/*`, `packages/core/src/i18n/*`, `packages/core/src/types/*`, `packages/core/vite.config.ts`
+
+The agent ran full core coverage and filtered results to RFC-0044 directories so reported gaps reflect executed code rather than checklist assumptions. Pure type files and files with no executable functions were excluded from the apparent zero-coverage gaps because they contain no coverable statements.
+
+Risk: Coverage report initially counted 0/0 type-only files as 0%; treating those as real gaps would misstate RFC status.
+
+### Keep the grouping performance budget unchanged despite load-related failure
+Status: discussed
+Touches: `grouping.test.ts`
+
+10K 行性能用例测得 545ms，超过 500ms 预算；未修改代码的 HEAD 上也出现失败。保持预算不变且不跳过测试，待负载降低后重跑完整 Vitest 套件。
+
+### Cover grid-state normalization and merge edge cases with behavior tests
+Status: discussed
+Touches: `grid-state.test.ts`
+
+将行为测试扩展到 35 个用例，覆盖 grid-state 规范化与合并边界，作为移除不可达回退逻辑的依据。
+
+### Remove unreachable grid-state merge fallback through an internal builder
+Status: discussed
+Touches: `grid-state.test.ts`, `mergeGridState`
+
+移除 mergeGridState 中不可达的 `?? current` 回退；扩展后的行为测试为该简化提供覆盖。
+
+### 仅在远端确认提交后将 RFC-0044 标记为 Implemented 并归档
+Status: discussed
+Touches: `.spec/rfc/0044-*.md`, `.spec/rfc/completed/0044-*.md`
+
+实现提交和生命周期变更均已推送，且本地与远端 HEAD 一致后，才将 RFC-0044 标为 Implemented 并归档。同步检查通过。
+
+### Measure grouping performance budgets with thread CPU time
+Status: discussed
+Touches: `packages/core/test/grouping.test.ts`
+
+The performance budgets measure synchronous, single-threaded work. Thread CPU time avoids unrelated system load and V8 garbage-collection helper threads inflating measurements; existing budgets remain unchanged.
+
+### Document dependency security alert remediation in RFC 0055
+Status: directed
+Touches: `.spec/rfc/0055-dependency-security-alerts.md`, `.spec/ROADMAP.md`, `.spec/TASK_TRACKING.md`
+
+RFC 0055 records a remediation scope for 36 open alerts affecting 18 packages. It proposes upgrading direct dependencies within their current major versions and using existing pnpm overrides for transitive dependencies; the RFC remains Draft pending approval.
+
+Risk: The proposed remediation may not resolve every alert without major-version changes or dependency-specific exceptions.
+
+### Defer the ECharts major-version upgrade pending a compatibility decision
+Status: discussed
+Touches: `packages/charts/package.json`, `.spec/rfc/0055-dependency-security-alerts.md`
+
+The alert's fixed version is ECharts 6.1.0, while the charts package declares a ^5.0.0 peer range. The RFC records alternatives instead of changing the dependency or peer range before compatibility is decided.
+
+Considered/rejected: Upgrading ECharts immediately would conflict with the declared peer range and make an unvalidated major-version change.
+
+### Commit the requested workspace changes in scoped commits
+Status: directed
+Touches: `packages/core/test/grouping.test.ts`, `.spec/rfc/0055-dependency-security-alerts.md`, `.spec/ROADMAP.md`, `.spec/TASK_TRACKING.md`, `demos/*`, `packages/*`
+
+The workspace changes were committed in four commits grouped by concern, with explicit file paths used for staging. The commits cover the grouping test, RFC tracking, coverage and demo updates, and generated activity digests. Changes were committed locally and not pushed.
+
+### Require browser demos only for interactive RFCs
+Status: discussed
+Touches: `coverage.spec.ts`
+
+The coverage guard incorrectly required a browser demo for RFC-0044, whose acceptance criteria cover pure logic through unit tests. The guard should require demos for interactive RFCs while retaining route and feature-matrix consistency checks.
+
+Considered/rejected: Adding an unrelated UI demo for RFC-0044 would satisfy the guard while misrepresenting the RFC's scope.
+
+### Exclude instrumented performance timings while preserving normal performance gates
+Status: discussed
+Touches: `packages/core/**`, `**/*SortingIndicator*`
+
+V8 coverage instrumentation made the 10K performance assertions exceed their timing limit, so those timing cases are skipped during coverage collection. Ordinary test runs retain the performance assertions; coverage runs are not used to measure timing.
+
+### Wait for visible state changes in SortingIndicator tests
+Status: discussed
+Touches: `**/*SortingIndicator*`
+
+Synchronous state updates occasionally left the DOM stale during coverage runs. Tests now wait for each observable result, stabilizing the regression checks without changing component behavior.
+
+### Keep RFC-0033 and RFC-0035 approved until implementation is pushed
+Status: discussed
+Touches: `.spec/rfc/0033-*.md`, `.spec/rfc/0035-*.md`
+
+Both RFCs were reformatted and passed Specify validation, but implementation and remote verification were incomplete. Their lifecycle state remains Approved until implementation commits are pushed and closure requirements are met.
+
+### Report measured coverage without treating behavior coverage as source coverage
+Status: discussed
+Touches: `packages/core/**`, `coverage.spec.ts`
+
+Browser scenarios passed 9/9 and the full Playwright suite passed 50/50, but measured core coverage remained below 100%: statements 72.51%, branches 48.63%, functions 72.18%, and lines 75.88%. CellEditor measured 61.81%, Grid 66.62%, and PaginationControls 66.30%; these results do not satisfy a 100% source coverage target.
+
+### Close RFC-0044 after implementation and lifecycle commits are pushed
+Status: discussed
+Touches: `packages/core/test/grid-state.test.ts`, `packages/core/src/utils/grid-state.ts`, `docs/specs/**`
+
+RFC-0044 was marked Implemented and archived after its implementation and lifecycle commits were pushed and the remote SHA was checked. The state tests grew from 3 to 35 observable-behavior cases, and an internal builder removed unreachable merge fallback logic without changing the exported signature or behavior.
+
+### Create RFC-0055 for dependency alert remediation
+Status: directed
+Touches: `.spec/rfc/0055-dependency-security-alerts.md`, `.spec/ROADMAP.md`, `.spec/TASK_TRACKING.md`
+
+The RFC records a scoped plan for dependency alert remediation and remains Draft pending approval. The ECharts peer dependency decision is deferred until its alert source is investigated; no dependency implementation is authorized by the draft.
+
+### Split remaining workspace changes into three scoped commits
+Status: directed
+Touches: `packages/core/test/cov-comp-simple.test.ts`, `packages/core/test/grouping.test.ts`, `apps/site/.wsx-press/*`, `packages/theme-base/tsconfig.tsbuildinfo`
+
+The agent separated test formatting, generated site documentation index, and TypeScript build metadata into distinct commits so each change remained independently reviewable.
+
+Considered/rejected: Combining unrelated generated artifacts and test formatting into one commit.
+
+### Bump affected Vite dependencies to ^6.4.6
+Status: discussed
+Touches: `packages/core/package.json`, `packages/theme-base/package.json`, `packages/theme-default/package.json`, `demos/wsx/package.json`, `demos/react/package.json`
+
+The agent identified 6.4.6 as the newest 6.x release and the minimum needed to address the alerts. Keeping the bump within 6.x avoids an unrelated major upgrade; Vite 8 was therefore excluded.
+
+### Keep apps/site on Vite 7 and verify lockfile resolution
+Status: discussed
+Touches: `apps/site/package.json`, `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`
+
+The agent noted that apps/site already declares Vite 7 and the cited alert range should not apply there. It planned to verify that the lockfile preserves Vite 7 and does not resolve an affected Vite 6.4.3 copy.
+
+### Upgrade alerted dependencies to latest versions, including major releases
+Status: directed
+Touches: `.spec/rfc/0055-dependency-security-alerts.md`, `packages/*/package.json`, `apps/site/package.json`, `demos/*/package.json`, `package.json`, `pnpm-lock.yaml`
+
+The dependency scope was changed to allow major-version upgrades for alerted direct dependencies while excluding unrelated packages. The selected versions included Vite 8.3.8, Vitest 5.1.1, and Storybook 10.6.8.
+
+### 将 apps/site 纳入 pnpm 工作区并锁定其依赖
+Status: discussed
+Touches: `pnpm-workspace.yaml`, `pnpm-lock.yaml`
+
+将工作区匹配范围从 `apps/` 改为 `apps/*`，使 `apps/site` 纳入锁文件和依赖验证。此举暴露了额外的 `i18next-http-backend` 告警范围，随后通过 override 处理。
+
+### Migrate React demo stories to Storybook 10 package exports
+Status: discussed
+Touches: `demos/react/package.json`, `demos/react/src/stories/*`, `demos/react/.storybook/main.ts`
+
+Storybook 10 required updated package versions and import paths for the React demo. The Storybook build remained blocked by template stories importing a lib/components path absent from repository history, so migration validation excluded those stories.
+
+### Override vulnerable transitive dependency ranges
+Status: discussed
+Touches: `package.json`, `pnpm-lock.yaml`
+
+The workspace lockfile resolved i18next-http-backend to 2.7.3, while the remaining alerts covered versions below 4.0.4. Because the upstream dependency range still allowed the vulnerable version, a pnpm override forced the dependency to ^4.0.4. The site build passed after the override.
+
+Considered/rejected: Updating the parent dependency was rejected because its newer release still pinned i18next-http-backend to ^2.0.0.
+Risk: The override crosses a major version boundary and may introduce compatibility issues in the dependent package.
+
+### Allow ECharts 6 in the charts peer range
+Status: discussed
+Touches: `packages/charts/package.json`
+
+The charts package was updated to accept ECharts 5 or 6, with ECharts 6 added as a development dependency for validation. This preserves compatibility with existing ECharts 5 consumers while enabling the alerted dependency upgrade.
+
+### Restore generated build artifacts before committing dependency changes
+Status: discussed
+Touches: `apps/site/.wsx-press/docs-meta.json`, `apps/site/.wsx-press/docs-toc.json`, `apps/site/.wsx-press/search-index.json`, `packages/theme-base/tsconfig.tsbuildinfo`
+
+Builds regenerated four tracked artifacts unrelated to the dependency change, so they were restored before the scoped commit.
+
+### Verify dependency upgrade with full build and browser coverage
+Status: discussed
+Touches: `packages/core/*`, `packages/theme-base/*`, `packages/theme-default/*`, `apps/site/*`, `demos/react/*`, `demos/wsx/*`
+
+The verification pass reported all package builds passing, 563 core tests passing with two performance tests skipped under coverage, and all 50 browser end-to-end tests passing. The Storybook build remained blocked by pre-existing template story imports.
+
+### Document RFC-0055 delivery deviations and close it after alert remediation
+Status: discussed
+Touches: `.spec/rfc/0055-dependency-security-alerts.md`, `.spec/ROADMAP.md`, `.spec/TASK_TRACKING.md`, `.spec/rfc/completed/0055-dependency-security-alerts.md`
+
+The agent recorded delivery deviations required by the RFC acceptance criteria, including the `echarts` peer-range change. GitHub reported zero open dependency alerts after the override commit was pushed, so the RFC was advanced to Implemented and archived.
+
+### 升级 Vite、Vitest 与 Storybook 工具链
+Status: discussed
+Touches: `package.json`, `pnpm-lock.yaml`, `apps/**/package.json`, `demos/**/package.json`
+
+将工具链升级到已报告的版本：Vite 8.3.8、Vitest 5.1.1、Storybook 10.6.8、`@vitejs/plugin-react` 6.3.0、`vite-plugin-dts` 5.1.2 和 `happy-dom` 21.0.4。Storybook 10 变更同步移除旧 addon、加入 `addon-docs`，并更新故事导入路径。
+
+### 允许 @ac-grid/charts 使用 ECharts 6
+Status: discussed
+Touches: `packages/charts/package.json`, `pnpm-lock.yaml`
+
+开发依赖升级到 ECharts 6.1.0，并将 charts peer 范围扩展为 `^5.0.0 || ^6.1.0`。适配器仅检查了 `init`、`setOption` 和 `dispose` 的类型，没有运行时兼容性对比。
+
+### 用 pnpm overrides 固定告警相关传递依赖
+Status: discussed
+Touches: `package.json`, `pnpm-lock.yaml`
+
+通过 overrides 固定 `@babel/core`、`ajv`、`brace-expansion`、`diff`、`glob`、`js-yaml`、`minimatch`、`postcss-selector-parser`、`source-map-js` 和 `i18next-http-backend`。移除 `minimatch` override 的变异检查重新解析出 9.0.3、9.0.9 和 10.0.3，恢复后这些版本消失。
+
+### 在 RFC-0055 中链接 RFC-0058 的运行时验证结论
+Status: directed
+Touches: `.spec/rfc/completed/0055-dependency-security-alerts.md`
+
+代理补充后续 RFC 的链接及运行时对比结论，使 RFC-0055 中原有的“只有类型检查”记录与后续验证保持一致。该补充保留原 RFC 状态。
+
+### 保留站点现有验证失败并记录未追查的端到端控制台错误 (updated)
+Status: discussed
+Touches: `apps/site/*`, `demos/react/*`, `.spec/rfc/completed/0055-dependency-security-alerts.md`
+
+未将站点 typecheck、lint 和 test 的既有失败归因于依赖升级；完整 Storybook 构建仍受历史上不存在的模板组件导入影响。E2E 日志中的 `reading 'checked'` 客户端错误也未追查，尽管测试通过。
+
+### 用真实 ECharts 6 覆盖适配器渲染和销毁
+Status: discussed
+Touches: `packages/charts/test/echarts-adapter.test.ts`
+
+测试使用真实 ECharts 6 验证柱状图、折线图、饼图及销毁行为，避免仅凭类型检查推断兼容性。六项测试通过；移除图例颜色、轴颜色、系列名、销毁或背景色的六项变异均使对应测试失败。
+
+### Treat RFC-0045 as a non-demo RFC in coverage guards
+Status: discussed
+Touches: `coverage.spec.ts`
+
+RFC-0045 records tests and policy, not user-facing behavior, so requiring a product demo would misrepresent its scope. The coverage guard classifies it with other non-demo RFCs.
+
+### Keep RFC-0055 exempt from product-demo coverage
+Status: discussed
+Touches: `demos/react/e2e/coverage.spec.ts`
+
+RFC-0055 is a dependency change rather than a product feature, so requiring a demo would misrepresent its scope. The coverage suite passed all 8 checks after adding the exemption.
+
+### Require three consecutive full E2E passes before accepting coverage work
+Status: discussed
+Touches: `coverage.spec.ts`
+
+A full parallel run failed once on Shift+click range selection, though 30 isolated repetitions did not reproduce the failure. The acceptance check requires three consecutive full-suite passes; the reported final sequence had eight consecutive passes, including four runs with 14 workers.
+
+### Verify coverage guard with a feature-removal mutation
+Status: discussed
+Touches: `demos/react/e2e/rfc-validation.spec.ts`, `demos/react/e2e/coverage.spec.ts`
+
+The RFC-0002 mutation removed its coverage reference, and the guard correctly failed while flagging that feature. After restoring the spec, all 8 coverage checks passed.
+
+### Exclude non-interactive RFCs from product-demo coverage checks
+Status: discussed
+Touches: `coverage.spec.ts`
+
+RFC-0055 and RFC-0045 cover infrastructure and have no user-facing behavior to demonstrate. The coverage checks classify them with RFC-0034 and RFC-0044 as non-demo RFCs.
+
+### Require RFC-named E2E tests for implemented roadmap features
+Status: discussed
+Touches: `coverage.spec.ts`
+
+The coverage guard checks that implemented roadmap features have RFC-named end-to-end tests. Renaming the RFC-0002 test titles made the guard fail for that feature; restoring them returned all eight checks to passing.
+
+### Keep the RFC-0007 selection flake unresolved without fixed waits
+Status: discussed
+Touches: `Grid.wsx`, `RFC-0007`
+
+Two of thirteen full E2E runs showed Shift-click range selection selecting one row instead of three, but 30 isolated repetitions and four stress runs did not reproduce it. The cause remains unknown, and CI retries can mask the failure. A fixed wait was rejected as unsupported by evidence; the unresolved flake is recorded in the RFC Delivery section.
+
+### Reproduce RFC-0007 Shift-range selection failures with traces before changing Grid behavior
+Status: discussed
+Touches: `packages/core/src/components/Grid.wsx`, `demos/react/e2e/rfc-validation.spec.ts`
+
+The agent repeated the RFC-0007 browser test 120 times and observed 8 failures. Trace evidence showed the Shift-click was dispatched, but did not establish the root cause; Grid behavior therefore remained unchanged pending diagnosis.
+
+Risk: The intermittent selection failure remains unresolved.
+
+### Install TypeScript language-server tools globally
+Status: directed
+Touches: `/Users/albert.li/.npm-global/bin/typescript-language-server`
+
+The agent installed `typescript-language-server` and `typescript` globally after the language server executable was missing. Startup was not verified because the editor plugin needs a restart or reload.
+
+Risk: The language server may still fail to start until the plugin reloads.
+
+### 为 RFC-0007 的复选框选择缺陷建立并批准 RFC-0056
+Status: discussed
+Touches: `.spec/rfc/0056-select-all-handler-and-e2e-render-race.md`, `.spec/ROADMAP.md`, `.spec/TASK_TRACKING.md`
+
+将全选处理器错误与 RFC-0007 的重绘问题归入同一 RFC，因为它们都由复选框交互和重绘行为的实测证据发现。更新 RFC 中的问题、设计和验收标准以对应查明的根因，并通过 Specify 验证、推进至 Approved。
+
+### 让全选处理器显式接收布尔值 (updated)
+Status: discussed
+Touches: `packages/core/src/components/Grid.wsx`
+
+选择框组件的 `onChange` 传递布尔值，而全选处理器原先按事件对象读取 `checked`，导致点击时报错。显式调用 `table.toggleAllRowsSelected(checked)` 保持全选和取消行为，并匹配调用方实际传入的数据。
+
+Risk: 若组件的 `onChange` 契约变更，处理器签名也需同步调整。
+
+### 在 SelectionCheckbox 中观察 checked 和 indeterminate 属性
+Status: discussed
+Touches: `packages/core/src/components/SelectionCheckbox.wsx`
+
+WSX 的 `h()` 将布尔属性写为 DOM attribute，而组件原先只读取 property，因此重绘生成的新复选框不会呈现行的选择状态。通过 `observedAttributes` getter 和属性变化处理同步组件状态，兼容当前 WSX 的布尔属性行为。
+
+### 为每个选择复选框分配稳定且唯一的焦点恢复键
+Status: discussed
+Touches: `packages/core/src/components/SelectionCheckbox.wsx`
+
+wsx-core 通过 `data-wsx-key` 在重绘后恢复焦点；复选框原有自动 key 无法区分多行输入。使用行 ID 生成行复选框 key，并为表头全选框使用独立 key，使重绘后焦点回到对应输入框。
+
+### 覆盖选择状态、焦点恢复和全选行为的回归测试
+Status: discussed
+Touches: `packages/core/test/selection-checkbox-render.test.ts`
+
+新增独立单元测试覆盖重绘后复选框选中状态、聚焦时的即时重绘与焦点保留，以及表头全选行为。使用假定时器检查重绘的可观察时序，并通过逐项撤销修复的变异检查确认每项测试能捕获对应回归。
+
+### 等待 RFC-0007 端到端测试中的可观察选择状态
+Status: discussed
+Touches: `demos/react/e2e/rfc-validation.spec.ts`
+
+网格选择通过异步重绘更新 DOM，连续点击可能在前一状态完成渲染前触发。测试等待行选择状态，并检查复选框保持勾选且仍获焦点，以断言用户可见行为，而不是依赖内部状态或固定延迟。
+
+### 验证 RFC-0007 修复的并行稳定性与全套回归
+Status: discussed
+Touches: `packages/core/src/components/Grid.wsx`, `packages/core/src/components/SelectionCheckbox.wsx`, `packages/core/test/selection-checkbox-render.test.ts`, `demos/react/e2e/rfc-validation.spec.ts`
+
+修复后，250 次并行 RFC-0007 端到端执行全部通过；核心包 568 项测试通过，覆盖率门槛未报错；全量端到端测试 50 项通过，连续三轮通过，构建任务 7/7 成功。变异检查也确认撤销全选处理器或强制重绘会使相应端到端断言失败。
+
+### Close RFC-0056 as Implemented after validation
+Status: discussed
+Touches: `.spec/rfc/0056-select-all-handler-and-e2e-render-race.md`, `.spec/ROADMAP.md`, `.spec/TASK_TRACKING.md`
+
+The RFC was advanced to Implemented and archived after validation. The transcript reports eight guard tests passing.
+
+Reviewer attention: Confirm the archived RFC and tracking files match the pushed state.
+
+### Update RFC-0045 to reference the resolved RFC-0007 selection failure
+Status: discussed
+Touches: `.spec/rfc/completed/0045-e2e-coverage-collection.md`
+
+The Delivery note was changed from unresolved to resolved because RFC-0056 identified and fixed a delayed redraw that replaced the DOM during a checkbox click. The transcript reports 250/250 passes under the same parallel reproduction.
+
+Risk: The historical failure summary now includes a specific root cause and result; ensure both are supported by RFC-0056 evidence.
+
+### 为站点三项检查建立并批准 RFC-0057 后再实现
+Status: discussed
+Touches: `.spec/ROADMAP.md`, `.spec/TASK_TRACKING.md`, `.spec/rfc/0057-site-checks-green.md`, `.spec/rfc/completed/0057-site-checks-green.md`, `demos/react/e2e/coverage.spec.ts`
+
+将 RFC-0057 补充交付记录，加入 nonDemoRfcIds，通过 Specify 推进状态并归档。实现提交已推送，远端提交为 7f6c662。
+
+### 为 apps/site 单独关闭 useDefineForClassFields
+Status: discussed
+Touches: `apps/site/tsconfig.json`
+
+站点使用的 WSX `@state` 编译方式要求 `useDefineForClassFields: false`。该设置只影响站点 typecheck，避免改变工作区其他包的 TypeScript 配置。
+
+### 在站点显式声明 ESLint 插件依赖
+Status: discussed
+Touches: `apps/site/package.json`, `pnpm-lock.yaml`
+
+站点 lint 因缺少 `@wsxjs/eslint-plugin-wsx` 失败。代理添加该插件及缺失的 ESLint 基础依赖，并沿用工作区已解析的 `@eslint/js` 和 `globals` 版本。
+
+### 删除站点中未使用的路由元数据导入 (updated)
+Status: discussed
+Touches: `apps/site/src/App.wsx`
+
+`RouteMeta` 和 `routeMeta` 在 `App.wsx` 中未被使用。删除这两个导入可清除 lint 警告，不改变路由或页面行为。
+
+### 移除站点 Vite 插件配置上的冗余 any 强转
+Status: discussed
+Touches: `apps/site/vite.config.ts`
+
+临时类型检查表明，移除 `wsxPress`、`UnoCSS` 和 `wsx` 配置上的 `as any` 后没有插件类型错误。保留强转只会压掉类型检查，且没有解决实际兼容问题。
+
+### 为站点路由元数据、SEO 元数据和错误处理补充行为测试
+Status: discussed
+Touches: `apps/site/test/route-meta.test.ts`, `apps/site/test/meta-manager.test.ts`, `apps/site/test/error-handler.test.ts`
+
+站点原先没有测试文件，代理为 `getRouteMeta`、`MetaManager` 和 `ErrorHandler` 添加了行为覆盖。26 个测试通过，四项故意破坏实现的变异均被测试捕获。
+
+### 用 replaceChildren 清理测试中的文档头部
+Status: discussed
+Touches: `apps/site/test/meta-manager.test.ts`
+
+项目 lint 禁止使用 `innerHTML`。测试改用 `document.head.replaceChildren()` 清理 DOM，保留测试行为并遵守现有规则。
+
+### 为 ECharts 适配器建立运行时验证 RFC
+Status: discussed
+Touches: `.spec/rfc/0058-echarts-adapter-runtime-test.md`, `ROADMAP.md`, `TASK_TRACKING.md`
+
+现有 ECharts 6 升级只做了类型检查，未验证适配器运行时行为。RFC 0058 将运行时验证作为独立工作跟踪，并链接到路线图与任务跟踪文件。
+
+### 为 charts 包配置 happy-dom Vitest 测试
+Status: discussed
+Touches: `packages/charts/vitest.config.ts`, `packages/charts/package.json`
+
+charts 包没有现成测试环境或测试脚本；配置 happy-dom 和 Vitest 命令，让适配器测试能在包内运行。
+
+### 将 ECharts textColor 显式应用到图例和坐标轴
+Status: discussed
+Touches: `packages/charts/src/adapters/echarts.ts`, `packages/charts/test/echarts-adapter.test.ts`
+
+运行时检查发现 ECharts 6 不会用全局 textStyle.color 给数值轴文字着色，导致适配器的 textColor 覆盖未生效。适配器现将颜色分别设到图例、类别轴和数值轴，并以节点 fill 断言覆盖这三处；没有覆盖值时保留默认颜色。
+
+### 用 ECharts 5.6.0 和 6.1.0 验证显式文字颜色兼容性
+Status: discussed
+Touches: `packages/charts/src/adapters/echarts.ts`, `.spec/rfc/0058-echarts-adapter-runtime-test.md`
+
+为确认适配器生成的图例与双轴显式设色选项跨版本有效，分别在 ECharts 5.6.0 和 6.1.0 检查渲染文字。两版本的八个文字节点均带有指定颜色。
+
+### 完整验证后提交并推送 ECharts 适配器修复
+Status: directed
+Touches: `.spec/rfc/0058-echarts-adapter-runtime-test.md`, `packages/charts/vitest.config.ts`, `packages/charts/test/echarts-adapter.test.ts`, `packages/charts/src/adapters/echarts.ts`
+
+实现通过全仓构建、lint 和测试验证，随后提交并推送修复。摘要记录构建 7/7、lint 5/5、测试 9/9 均通过，其中 charts 测试为 6 项。
+
+### 关闭 RFC 0058 并归档运行时验证结果
+Status: discussed
+Touches: `.spec/rfc/0058-echarts-adapter-runtime-test.md`, `.spec/ROADMAP.md`, `.spec/TASK_TRACKING.md`
+
+代理将 RFC 0058 的交付记录、非演示 RFC 覆盖配置及归档状态一并更新。验证输出显示 8 项检查通过。
+
+### 提交已暂存测试文件的格式化 (updated)
+Status: agent-initiated
+Touches: `cov-comp-simple.test.ts`, `grouping.test.ts`
+
+代理提交了这两个已暂存文件的格式化更改。未讨论更具体的技术理由。
+
+### 重新生成站点文档索引 (updated)
+Status: agent-initiated
+Touches: `.wsx-press`
+
+代理重新生成站点文档索引并提交生成结果。
+
+### 提交 theme-base 的 tsbuildinfo 更新
+Status: agent-initiated
+Touches: `theme-base/**/*.tsbuildinfo`
+
+代理提交了 theme-base 的 tsbuildinfo 更新。未讨论更具体的技术理由。
+
+### Mark ISSUE_REGISTRY as stale when RFC entries cannot be verified
+Status: discussed
+Touches: `.spec/ISSUE_REGISTRY.md`
+
+The registry records RFCs only through RFC-0035, while RFC-0036 through RFC-0058 are missing. Their issue mappings and statuses could not be verified, so the registry was marked stale without adding unverified entries.
+
+### 通过 Specify 归档已完成的 RFC 并同步注册表状态
+Status: discussed
+Touches: `.spec/rfc/*`, `ROADMAP.md`, `ISSUE_REGISTRY.md`
+
+使用 Specify 将两个已验收的 RFC 标记为 Implemented 并归档，因为实现和验收证据已存在于远端主分支，且对应 issue 均已完成。Specify 未识别 ROADMAP 中的中文状态标签，因此需同步修正显示状态并更新注册表映射。
+
+Reviewer attention: 确认 RFC 状态、归档路径、ROADMAP 标签及注册表映射一致；确认同步检查通过。

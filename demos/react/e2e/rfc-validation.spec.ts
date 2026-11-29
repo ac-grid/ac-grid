@@ -262,6 +262,9 @@ test.describe("RFC validation demos (browser)", () => {
     });
 
     test("RFC-0007 keeps selection first and verifies checkbox selection behavior", async ({ page }) => {
+        // RFC-0056: select-all must not throw from its change handler.
+        const pageErrors: string[] = [];
+        page.on("pageerror", (error) => pageErrors.push(error.message));
         await page.goto("/?rfc=0007");
         await gridReady(page);
         const headerIds = () =>
@@ -299,6 +302,11 @@ test.describe("RFC validation demos (browser)", () => {
         expect(Math.abs(checkboxCenter - textCenter)).toBeLessThanOrEqual(2);
 
         await checkbox.click();
+        // RFC-0056: the grid re-renders asynchronously and replaces its DOM, so wait for the DOM to show the
+        // selection before the next real click; a click whose mousedown node is replaced never fires.
+        await expect(firstRow).toHaveAttribute("data-selected", "true");
+        await expect(checkbox).toBeChecked();
+        await expect(checkbox).toBeFocused();
         const selectedIds = () =>
             page.evaluate(() => {
                 const grid = document.querySelector("wsx-ac-grid") as HTMLElement & {
@@ -312,14 +320,18 @@ test.describe("RFC validation demos (browser)", () => {
             nodes.slice(0, 3).map((row) => row.getAttribute("data-row-id")),
         );
         await expect.poll(async () => (await selectedIds()).sort()).toEqual([...expectedRangeIds].sort());
+        await expect(rows.nth(2)).toHaveAttribute("data-selected", "true");
 
         const selectAll = page.locator(".grid-header-row wsx-ac-selection-checkbox input");
         await selectAll.click();
         await expect
             .poll(async () => (await selectedIds()).length)
             .toBe(50);
+        await expect(rows.last()).toHaveAttribute("data-selected", "true");
         await selectAll.click();
         await expect.poll(selectedIds).toHaveLength(0);
+        await expect(rows.first()).toHaveAttribute("data-selected", "false");
+        expect(pageErrors).toEqual([]);
     });
 
     test("RFC-0009 saves edits with Enter and cancels edits with Escape", async ({ page }) => {
@@ -397,25 +409,222 @@ test.describe("RFC validation demos (browser)", () => {
         await expect(cell).toHaveText(original);
     });
 
+    test("RFC-0012 saves last-cell edit and moves focus out of the grid on Tab", async ({ page }) => {
+        await page.goto("/?rfc=0012");
+        await gridReady(page);
+        const grid = page.locator("wsx-ac-grid");
+        const lastCell = grid.locator(".grid-body .grid-row").last().locator('.grid-cell[data-column-id="status"]');
+        const afterGrid = page.getByTestId("rfc-0012-after-grid");
+
+        await lastCell.scrollIntoViewIfNeeded();
+        await lastCell.focus();
+        await domQuiet(page);
+        await expect(lastCell).toBeFocused();
+
+        await page.keyboard.press("Enter");
+        const input = grid.locator("wsx-ac-cell-editor input");
+        await expect(input).toBeVisible();
+        await expect(input).toBeFocused();
+
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type("Boundary Saved");
+        await expect(input).toHaveValue("Boundary Saved");
+
+        await page.keyboard.press("Tab");
+
+        await expect(input).toHaveCount(0);
+        await expect(lastCell).toHaveText("Boundary Saved");
+        await expect(afterGrid).toBeFocused();
+        await domQuiet(page);
+        await expect(afterGrid).toBeFocused();
+    });
+
+    test("RFC-0012 keeps focus on the editor after rerender when boundary validation fails", async ({ page }) => {
+        await page.goto("/?rfc=0012");
+        await gridReady(page);
+        const grid = page.locator("wsx-ac-grid");
+        const lastCell = grid.locator(".grid-body .grid-row").last().locator('.grid-cell[data-column-id="status"]');
+        const afterGrid = page.getByTestId("rfc-0012-after-grid");
+
+        await grid.evaluate((element: any) => {
+            element.columns = element.columns.map((column: any) =>
+                column.id === "status"
+                    ? {
+                          ...column,
+                          validateEdit: (value: unknown) =>
+                              String(value ?? "").trim() === "Invalid status" ? "Status cannot be invalid" : true,
+                      }
+                    : column,
+            );
+        });
+        await domQuiet(page);
+
+        await lastCell.scrollIntoViewIfNeeded();
+        await lastCell.focus();
+        await domQuiet(page);
+        await expect(lastCell).toBeFocused();
+
+        await page.keyboard.press("Enter");
+        const input = grid.locator("wsx-ac-cell-editor input");
+        await expect(input).toBeVisible();
+        await expect(input).toBeFocused();
+
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type("Invalid status");
+        await expect(input).toHaveValue("Invalid status");
+
+        await page.keyboard.press("Tab");
+        await domQuiet(page);
+
+        await expect(input).toBeVisible();
+        await expect(input).toBeFocused();
+        await expect(afterGrid).not.toBeFocused();
+        const editingState = await grid.evaluate((element: any) => element.editingState);
+        expect(editingState.columnId).toBe("status");
+        expect(editingState.error).toBe("Status cannot be invalid");
+    });
+
     test("RFC-0049 starts edit on Enter when keyboard navigation is disabled", async ({ page }) => {
-        await page.goto("/?rfc=0009");
+        await page.goto("/?rfc=0049");
         await gridReady(page);
         const grid = page.locator("wsx-ac-grid");
         await expect.poll(() => grid.evaluate((element: any) => element.enableKeyboardNavigation)).toBeFalsy();
         await grid.evaluate((element: any) => {
             element.editingConfig = { enabled: true, editTrigger: "both" };
         });
+        await domQuiet(page);
 
         const cell = page.locator('.grid-row .grid-cell[data-column-id="firstName"]').first();
         const original = await cell.innerText();
         await cell.focus();
         await domQuiet(page);
+        await expect(cell).toBeFocused();
         await page.keyboard.press("Enter");
 
         const input = grid.locator("wsx-ac-cell-editor input");
         await expect(input).toBeVisible();
         await expect(input).toBeFocused();
         await expect(input).toHaveValue(original);
+    });
+
+    test.describe("RFC-0048 Enter editor value and focus", () => {
+        async function enterEditor(page: import("@playwright/test").Page, columnId: string) {
+            const cell = page.locator(`.grid-row .grid-cell[data-column-id="${columnId}"]`).first();
+            const original = (await cell.innerText()).trim();
+            await cell.focus();
+            await domQuiet(page);
+            await page.keyboard.press("Enter");
+            const input = page.locator("wsx-ac-grid wsx-ac-cell-editor input");
+            await expect(input).toBeVisible();
+            await expect(input).toBeFocused();
+            await expect(input).toHaveValue(original);
+            return input;
+        }
+
+        test("RFC-0048 focuses text editor and preserves original value", async ({ page }) => {
+            await page.goto("/?rfc=0048");
+            await gridReady(page);
+            const input = await enterEditor(page, "firstName");
+            await expect(input).toHaveAttribute("type", "text");
+        });
+
+        test("RFC-0048 focuses number editor and preserves original value", async ({ page }) => {
+            await page.goto("/?rfc=0048");
+            await gridReady(page);
+            const input = await enterEditor(page, "age");
+            await expect(input).toHaveAttribute("type", "number");
+        });
+
+        test("RFC-0048 focuses date editor and preserves original value", async ({ page }) => {
+            await page.goto("/?rfc=0048");
+            await gridReady(page);
+            const input = await enterEditor(page, "birthDate");
+            await expect(input).toHaveAttribute("type", "date");
+        });
+    });
+
+    test("RFC-0049 starts edit on Enter when trigger is enter and keyboard navigation is disabled", async ({ page }) => {
+        await page.goto("/?rfc=0049");
+        await gridReady(page);
+        const grid = page.locator("wsx-ac-grid");
+        await grid.evaluate((element: any) => {
+            element.editingConfig = { enabled: true, editTrigger: "enter" };
+        });
+        await domQuiet(page);
+        const cell = page.locator('.grid-row .grid-cell[data-column-id="firstName"]').first();
+        const original = (await cell.innerText()).trim();
+        await cell.focus();
+        await domQuiet(page);
+        await expect(cell).toBeFocused();
+        await page.keyboard.press("Enter");
+        const input = grid.locator("wsx-ac-cell-editor input");
+        await expect(input).toBeVisible();
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue(original);
+    });
+
+    test("RFC-0049 does not start edit on Enter for doubleClick trigger", async ({ page }) => {
+        await page.goto("/?rfc=0049");
+        await gridReady(page);
+        const grid = page.locator("wsx-ac-grid");
+        await grid.evaluate((element: any) => {
+            element.editingConfig = { enabled: true, editTrigger: "doubleClick" };
+        });
+        await domQuiet(page);
+        const cell = page.locator('.grid-row .grid-cell[data-column-id="firstName"]').first();
+        await cell.focus();
+        await domQuiet(page);
+        await expect(cell).toBeFocused();
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(150);
+        await expect(grid.locator("wsx-ac-cell-editor")).toHaveCount(0);
+    });
+
+    test("RFC-0049 starts edit once when keyboard navigation handles Enter", async ({ page }) => {
+        await page.goto("/?rfc=0012");
+        await gridReady(page);
+        const grid = page.locator("wsx-ac-grid");
+        await grid.evaluate((element: any) => {
+            (window as any).__editStarts = 0;
+            element.editingConfig = {
+                enabled: true,
+                editTrigger: "both",
+                onEditStart: () => ((window as any).__editStarts += 1),
+            };
+        });
+        await domQuiet(page);
+        const cell = page.locator('.grid-row .grid-cell[data-column-id="firstName"]').first();
+        await cell.focus();
+        await domQuiet(page);
+        await expect(cell).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(grid.locator("wsx-ac-cell-editor input")).toBeFocused();
+        await expect.poll(() => page.evaluate(() => (window as any).__editStarts)).toBe(1);
+    });
+
+    test("RFC-0054 demonstrates default, custom, and falsy-assignment labels through page controls", async ({ page }) => {
+        await page.goto("/?rfc=0054");
+        await gridReady(page);
+        const controls = page.locator("wsx-ac-pagination-controls");
+        const visibleLabel = controls.locator(".pagination-info");
+        const currentLabel = page.getByTestId("pagination-i18n-current");
+        await expect(page.getByText("未提供 manager（默认文案）")).toBeVisible();
+        await expect(visibleLabel).toHaveText("Showing 1 to 10 of 50 results");
+        await expect(currentLabel).toHaveText("当前分页标签：Showing 1 to 10 of 50 results");
+
+        await page.getByRole("button", { name: "连接后赋自定义 i18n" }).click();
+        await expect(visibleLabel).toHaveText("Custom showing 1 through 10 among 50 entries");
+        await expect(currentLabel).toHaveText("当前分页标签：Custom showing 1 through 10 among 50 entries");
+
+        await page.getByRole("button", { name: "赋 falsy manager" }).click();
+        await expect(visibleLabel).toHaveText("Custom showing 1 through 10 among 50 entries");
+        await expect(currentLabel).toHaveText("当前分页标签：Custom showing 1 through 10 among 50 entries");
+
+        await page.getByRole("button", { name: "重载以查看默认文案" }).click();
+        await gridReady(page);
+        await expect(page.locator("wsx-ac-pagination-controls .pagination-info")).toHaveText(
+            "Showing 1 to 10 of 50 results",
+        );
     });
 
     test("RFC-0008 pins configured columns", async ({ page }) => {
@@ -476,8 +685,12 @@ test.describe("RFC validation demos (browser)", () => {
 
         await page.getByTestId("state-set-sort").click();
         expect(JSON.parse((await output.textContent())!).sorting).toEqual([{ id: "age", desc: false }]);
-        const sorted = await ages();
-        expect(sorted).toEqual([...sorted].sort((a, b) => a - b));
+        await expect
+            .poll(async () => {
+                const current = await ages();
+                return current.length > 0 && current.every((age, index) => index === 0 || current[index - 1] <= age);
+            })
+            .toBe(true);
 
         await page.getByTestId("state-reset").click();
         expect(JSON.parse((await output.textContent())!).sorting).toEqual([]);
