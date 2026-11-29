@@ -46,3 +46,51 @@ The repository's active ruleset on main blocked pull request merges with 'Cannot
 Considered/rejected: Merging PR #62 directly using admin override flags was weighed, but removing the rule was selected to allow normal PR merges through the standard web interface.
 Risk: Removing the update restriction allows any collaborator with write access to merge pull requests into main without admin-bypass enforcement.
 Reviewer attention: Confirm whether the update restriction rule should eventually be restored using the external backup JSON.
+
+### Honor sortingConfig.enabled when configuring grid sorting
+Status: discussed
+Touches: `packages/core/src/components/Grid.wsx`
+
+The grid passes `enableSorting: false` when `sortingConfig.enabled` is false, so the table cannot sort despite the default behavior. This preserves existing sorting behavior when the option is enabled.
+
+### Add an end-to-end check for disabled sorting
+Status: discussed
+Touches: `demos/react/e2e/rfc-validation.spec.ts`
+
+The check disables sorting, clicks a column header twice, and verifies that row order and sorting indicators do not change. It caught the regression before the implementation fix.
+
+### Add archived RFCs to validation demos and feature coverage
+Status: discussed
+Touches: `demos/react/src/rfcValidationDemos.ts`, `skills/ac-grid/references/features.md`
+
+Coverage guards require every completed RFC to have a validation demo and a corresponding feature entry. RFC-0047 was archived without either addition, so the CI checks failed even though the sorting-specific end-to-end check passed.
+
+### Run verification against the archived RFC state in its worktree
+Status: discussed
+Touches: `.spec/rfc/0047-sorting-enabled-config.md`, `demos/react/e2e/coverage.spec.ts`, `demos/react/src/rfcValidationDemos.ts`, `skills/ac-grid/references/features.md`
+
+Archiving RFC-0047 changed which RFCs the coverage guards inspect. Verification must run in the worktree after archival so local results cover the same state as CI.
+
+### Keep generated build and ReasonGraph files out of the change
+Status: discussed
+Touches: `packages/theme-base/tsconfig.tsbuildinfo`, `.reasongraph/why/main.md`
+
+The build info file changed during package builds, and the ReasonGraph file changed through a hook. Both were identified as unrelated generated or automatically updated files to exclude from the commit.
+
+### Use a worktree for the RFC-0047 repair
+Status: directed
+Touches: `/Volumes/ORICO/ws/prj/ac-grid/wt-rfc-0047`, `fix/rfc-0047-sorting-enabled`
+
+The repair and its checks are scoped to the dedicated worktree and branch, keeping them isolated from the primary checkout.
+
+### Initialize IssueGraph in stealth mode
+Status: discussed
+Touches: `.issuegraph/`
+
+IssueGraph initialization uses stealth mode and adds its data directory to `.git/info/exclude`, keeping the local index out of repository commits.
+
+### Build ReviewGraph without running its init alias
+Status: discussed
+Touches: `.reviewgraph/`
+
+ReviewGraph data is built outside the repository. Its `init` command aliases `install` and would modify agent MCP configuration, so the recorded approach uses `build` instead.
