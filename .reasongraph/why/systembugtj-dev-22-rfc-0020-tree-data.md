@@ -214,3 +214,43 @@ Status: discussed
 Touches: `gh-pages`
 
 The branch remains in use for site deployment and was retained during branch cleanup.
+
+### Measure grouping performance with thread CPU time
+Status: directed
+Touches: `packages/core/test/grouping.test.ts`
+
+The test measures `process.threadCpuUsage` so unrelated process activity and V8 helper threads do not consume its performance budget. The 500 ms and 16 ms budgets remain unchanged. Repeated runs passed 30/30 times, and injected slowdowns exceeded the budgets.
+
+Considered/rejected: `process.cpuUsage` includes CPU time from V8 helper threads and caused intermittent failures; wall-clock timing was affected by machine load.
+
+### Create RFC 0055 for dependency alerts
+Status: directed
+Touches: `.spec/rfc/0055*`, `ROADMAP.md`, `TASK_TRACKING.md`
+
+RFC 0055 records the dependency alert work and its tracking entries. The RFC was validated, but implementation had not started in the transcript.
+
+### Split pending commits by concern
+Status: directed
+Touches: `packages/core/test/grouping.test.ts`, `RFC 0055 file`, `ROADMAP.md`, `TASK_TRACKING.md`, `.reasongraph/why/main.md`, `packages/core/test/cov-comp-simple.test.ts`
+
+Pending changes were split into four commits with explicit paths to keep separate work units reviewable. The commits remained local and were not pushed.
+
+Risk: A commit summary appeared inconsistent with its expected file scope; the transcript does not state the final resolution. Verify each commit's paths before relying on the split.
+
+### Expand grid-state behavior coverage
+Status: directed
+Touches: `packages/core/test/grid-state.test.ts`
+
+The test suite grew from 3 to 35 cases and checks observable behavior for invalid inputs, invalid field values, pagination, scroll offsets, and ignored patch versions.
+
+### Remove unreachable grid-state fallback
+Status: directed
+Touches: `packages/core/src/utils/grid-state.ts`
+
+`mergeGridState` no longer uses the unreachable `?? current` fallback. An internal `buildGridState` helper holds the construction logic while exported function signatures and behavior remain unchanged.
+
+### Archive RFC 0044 after pushing its lifecycle change
+Status: directed
+Touches: `.spec/rfc/0044*`, `docs/specs/**`
+
+RFC 0044 was marked Implemented and archived after its implementation and lifecycle commits were pushed and local and remote HEADs were confirmed equal. The transcript also reports `sync-check` passing.
