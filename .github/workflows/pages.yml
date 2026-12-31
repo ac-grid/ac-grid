@@ -38,6 +38,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # @ac-grid/site imports @ac-grid/core (which depends on @ac-grid/theme-base) by package
+      # export, not source; a fresh checkout has no dist/ for either until built.
+      - name: Build site's workspace dependencies
+        run: pnpm turbo run build --filter=@ac-grid/site^...
+
       # build:pages 只设置 GITHUB_PAGES=true（不设 CUSTOM_DOMAIN），vite base 解析为 /ac-grid/。
       - name: Build site for GitHub Pages
         run: pnpm --filter @ac-grid/site build:pages
