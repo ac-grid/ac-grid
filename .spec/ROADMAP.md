@@ -248,7 +248,7 @@ AC Grid 致力于成为 **基于 Web Components 标准的高性能数据表格�
 
 | 功能        | RFC                                                   | 状态      | 优先级 |
 | ----------- | ----------------------------------------------------- | --------- | ------ |
-| 树形数据    | [0020](rfc/completed/0020-tree-data.md)                       | 📝 草稿   | P1     |
+| 树形数据    | [0020](rfc/completed/0020-tree-data.md)                       | ✅ 已完成 | P1     |
 | 主从表格    | [0021](./rfc/0021-master-detail.md)                   | 📝 草稿   | P1     |
 | 范围选择    | [0022](./rfc/completed/0022-range-selection.md)       | ✅ 已完成 | P1     |
 | 剪贴板      | [0023](./rfc/completed/0023-clipboard-operations.md) | ✅ 已完成 | P1     |
