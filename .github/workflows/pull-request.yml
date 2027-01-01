@@ -1,4 +1,4 @@
-# PR 门禁：先跑单元测试，再构建 demo-react 的 workspace 依赖并跑 Playwright e2e。
+# PR 门禁：并行运行质量检查（Checks）、单元测试（Unit tests）以及构建 demo-react 的 workspace 依赖并跑 Playwright e2e。
 # 仓库已开启 Actions；本文件进入默认分支后，所有指向 main 的 PR 都会触发。
 name: Pull Request
 
@@ -15,6 +15,41 @@ permissions:
   contents: read
 
 jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.2
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck site
+        run: pnpm --filter @ac-grid/site typecheck
+
+      - name: Check public exports
+        run: pnpm check:public-exports
+
+      - name: Check layer dependencies
+        run: pnpm check:layer-deps
+
   unit:
     name: Unit tests
     runs-on: ubuntu-latest
