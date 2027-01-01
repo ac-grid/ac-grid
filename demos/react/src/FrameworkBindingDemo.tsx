@@ -28,12 +28,12 @@ const UPDATED_COLUMNS: ColumnDef<MemberRow>[] = [
     { accessorKey: "role", id: "role", header: "Role", size: 160 },
 ];
 
-const INITIAL_GRID_PROPS: GridConfiguration = {
+const INITIAL_GRID_PROPS: GridConfiguration<MemberRow> = {
     sortingConfig: { enabled: true },
     paginationConfig: { enabled: true, pageSize: 10 },
 };
 
-const UPDATED_GRID_PROPS: GridConfiguration = {
+const UPDATED_GRID_PROPS: GridConfiguration<MemberRow> = {
     sortingConfig: { enabled: true },
 };
 

@@ -25,6 +25,7 @@ Option keys for `createGrid`. Shapes come from `packages/core/src/utils/create-g
 | 0017 | Framework bindings | Typed `AcGrid` adapters in `@ac-grid/react`, `@ac-grid/vue`, `@ac-grid/angular`, and `@ac-grid/svelte` binding `data`, `columns`, and `gridProps` onto the same `wsx-ac-grid` element |
 | 0018 | Grid state | `grid.getState()`, `grid.setState(partial)`, `grid.resetState(keys?)`; `persistState: { key, storage }` restores and saves versioned state (sizing, order, sorting, filters, pagination, scrollTop) |
 | 0019 | Custom components | `components: { noRowsOverlayComponent, fullWidthRowComponent, isFullWidthRow, isLoading }`; column `headerComponent` |
+| 0020 | Tree data | `treeData: true`, `getDataPath: (row) => string[]`, optional `autoGroupColumnDef` |
 | 0022 | Range selection | `rangeSelection: { enabled: true }`; read with `grid.getCellRanges()` |
 | 0023 | Clipboard | `clipboard: { enabled: true, suppressClipboardApi, copyToClipboard, readFromClipboard, processCellForClipboard, processCellFromClipboard }`; Ctrl/Cmd+C copies the clicked cell, Ctrl/Cmd+V pastes from it |
 | 0029 | Integrated charts | `enableCharts: true`, `rangeSelection: { enabled: true }`, and `setupIntegratedCharts(grid, { adapter })`; create bar, line, or pie chart from selected range |
@@ -38,6 +39,6 @@ Option keys for `createGrid`. Shapes come from `packages/core/src/utils/create-g
 
 ## Not implemented (draft or stretch)
 
-0014 data export, 0018 state API, 0020 tree data, 0021 master-detail, 0024 pivot, 0025 advanced Excel export, 0026 context menu, 0027 tool panels, 0028 advanced filtering, 0031 server-side row model, 0032 AI toolkit.
+0014 data export, 0018 state API, 0021 master-detail, 0024 pivot, 0025 advanced Excel export, 0026 context menu, 0027 tool panels, 0028 advanced filtering, 0031 server-side row model, 0032 AI toolkit.
 
 When one of these is implemented, add its row above and bump `version` in `skill-release.json`.

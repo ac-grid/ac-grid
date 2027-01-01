@@ -23,8 +23,26 @@ export function syncGridProperties<TData>(
     }
   }
 
+  const hasNextTreeData = nextGridProps.has("treeData");
+  const nextTreeData = nextGridProps.get("treeData");
+  const hadPrevTreeData = Boolean(previous?.gridProps.has("treeData"));
+  const prevTreeData = previous?.gridProps.get("treeData");
+  const treeDataChanged =
+    hasNextTreeData &&
+    (!previous || !hadPrevTreeData || !Object.is(prevTreeData, nextTreeData));
+
+  // Disable or remove treeData before clearing getDataPath so Grid.updateTable() never sees treeData=true without getDataPath.
+  if (!nextTreeData) {
+    if (hadPrevTreeData && !hasNextTreeData) {
+      target.treeData = undefined;
+    } else if (treeDataChanged) {
+      target.treeData = nextTreeData;
+    }
+  }
+
   if (previous) {
     for (const key of previous.gridProps.keys()) {
+      if (key === "treeData") continue;
       if (!nextGridProps.has(key)) {
         target[key] = undefined;
       }
@@ -32,6 +50,7 @@ export function syncGridProperties<TData>(
   }
 
   for (const [key, value] of nextGridProps) {
+    if (key === "treeData") continue;
     if (
       !previous ||
       !previous.gridProps.has(key) ||
@@ -47,6 +66,11 @@ export function syncGridProperties<TData>(
 
   if (!previous || !Object.is(previous.columns, props.columns)) {
     target.columns = props.columns;
+  }
+
+  // Enable treeData only after getDataPath, autoGroupColumnDef, data, and columns are applied.
+  if (nextTreeData && treeDataChanged) {
+    target.treeData = nextTreeData;
   }
 
   appliedState.set(element, {

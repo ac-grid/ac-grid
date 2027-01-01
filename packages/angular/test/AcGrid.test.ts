@@ -17,8 +17,10 @@ interface Person {
 type GridEl = HTMLElement & {
   data: unknown;
   columns: unknown;
-  sortingConfig?: GridConfiguration["sortingConfig"];
-  paginationConfig?: GridConfiguration["paginationConfig"];
+  sortingConfig?: GridConfiguration<Person>["sortingConfig"];
+  paginationConfig?: GridConfiguration<Person>["paginationConfig"];
+  treeData?: boolean;
+  getDataPath?: GridConfiguration<Person>["getDataPath"];
 };
 
 async function waitForText(el: HTMLElement, text: string, timeoutMs = 5000) {
@@ -49,7 +51,7 @@ class TestHostComponent {
   mounted = true;
   data: Person[] = [];
   columns: ColumnDef<Person>[] = [];
-  gridProps: GridConfiguration = {};
+  gridProps: GridConfiguration<Person> = {};
 }
 
 describe("@ac-grid/angular AcGrid mount acceptance", () => {
@@ -121,6 +123,47 @@ describe("@ac-grid/angular AcGrid mount acceptance", () => {
     expect(removedEvents).toEqual(
       expect.arrayContaining(["copy", "paste", "keydown"]),
     );
+
+    hostRef.destroy();
+    appRef.destroy();
+  });
+
+  it("binds typed GridConfiguration<Person> with treeData before getDataPath without throwing", async () => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+
+    const appRef = await createApplication({
+      providers: [provideExperimentalZonelessChangeDetection()],
+    });
+
+    const rows: Person[] = [
+      { id: 1, name: "Ada" },
+      { id: 2, name: "Grace" },
+    ];
+    const cols: ColumnDef<Person>[] = [{ accessorKey: "name", header: "Name" }];
+    const treeProps: GridConfiguration<Person> = {
+      treeData: true,
+      getDataPath: (person) => ["Root", person.name],
+    };
+
+    const hostRef = createComponent(TestHostComponent, {
+      environmentInjector: appRef.injector,
+      hostElement: host,
+    });
+    hostRef.instance.data = rows;
+    hostRef.instance.columns = cols;
+    hostRef.instance.gridProps = treeProps;
+    hostRef.changeDetectorRef.detectChanges();
+
+    const el = host.querySelector("wsx-ac-grid") as GridEl | null;
+    expect(el).not.toBeNull();
+    expect(el!.treeData).toBe(true);
+    expect(el!.getDataPath).toBe(treeProps.getDataPath);
+    await waitForText(el!, "Root");
+
+    hostRef.instance.mounted = false;
+    hostRef.changeDetectorRef.detectChanges();
+    expect(el!.isConnected).toBe(false);
 
     hostRef.destroy();
     appRef.destroy();
