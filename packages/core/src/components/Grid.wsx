@@ -615,14 +615,14 @@ export class Grid extends LightComponent {
     }
     @state private _virtualizationConfigIsSet: boolean = false;
     @state private _virtualizationConfig: GridVirtualizationConfig = {} as GridVirtualizationConfig;
-    @state private virtualState: VirtualizerState = {
+    private virtualState: VirtualizerState = {
         scrollTop: 0,
         containerHeight: 0,
         totalHeight: 0,
         visibleRange: { start: 0, end: 0 },
     };
     /** Bumps on each virtualization recompute to force WSX re-render after layout measure */
-    @state private virtualRevision: number = 0;
+    private virtualRevision: number = 0;
 
     /** RFC-0012: keyboard navigation is opt-in to preserve the legacy tab order. */
     @state private _enableKeyboardNavigation = false;
@@ -1682,6 +1682,8 @@ export class Grid extends LightComponent {
         }
 
         requestAnimationFrame(() => {
+            // Swapped out by a render since the event: the new body catches up on its own.
+            if (!target.isConnected) return;
             const layout = this.getDetailLayout();
             this.virtualizer.updateState(
                 target.scrollTop,
@@ -1765,6 +1767,30 @@ export class Grid extends LightComponent {
         }
     }
 
+    /**
+     * A full render builds a new `.grid-body` and swaps it in on the next frame, so the scroll
+     * offsets are read from the old body just before the swap and written back just after it.
+     */
+    protected _rerender(): void {
+        let offsets: { top: number; left: number } | undefined;
+        // Queued before super's swap frame, so this runs while the old body is still attached.
+        requestAnimationFrame(() => {
+            const body = this.getAttachedBody();
+            if (body) offsets = { top: body.scrollTop, left: body.scrollLeft };
+        });
+        super._rerender();
+        // Queued after the swap frame and before paint.
+        requestAnimationFrame(() => {
+            const body = this.getAttachedBody();
+            if (!body) return;
+            // The row window may have moved while the new body was waiting to be swapped in.
+            if (body.dataset.virtualRev !== String(this.virtualRevision)) this.renderRowWindow();
+            if (!offsets) return;
+            body.scrollTop = offsets.top;
+            body.scrollLeft = offsets.left;
+        });
+    }
+
     private getBodyScrollElement(): HTMLElement | null {
         return (
             this.bodyScrollElement ??
@@ -1777,7 +1803,8 @@ export class Grid extends LightComponent {
         const prevRange = this.virtualState.visibleRange;
         const nextRange = nextState.visibleRange;
         const heightChanged =
-            this.virtualState.containerHeight !== nextState.containerHeight;
+            this.virtualState.containerHeight !== nextState.containerHeight ||
+            this.virtualState.totalHeight !== nextState.totalHeight;
         this.virtualState = nextState;
         if (
             prevRange.start !== nextRange.start ||
@@ -1785,12 +1812,16 @@ export class Grid extends LightComponent {
             heightChanged
         ) {
             this.virtualRevision += 1;
+            // Without virtualization this is not a scroll: nothing is latched, render everything.
+            if (this._virtualizationConfig.enabled) this.renderRowWindow();
+            else this.rerender();
         }
     }
 
     private updateVirtualization() {
         const bodyScrollElement = this.getBodyScrollElement();
-        if (bodyScrollElement && this.table) {
+        // A body that is not swapped in yet measures 0 and would reset the row window.
+        if (bodyScrollElement?.isConnected && this.table) {
             const layout = this.getDetailLayout();
             const rowCount = layout?.items.length ?? this.getDisplayRows().length;
             const rowHeight = this._virtualizationConfig.rowHeight ?? 35;
@@ -2192,6 +2223,329 @@ export class Grid extends LightComponent {
         }
     }
 
+    /** Top spacer, the rows in the virtual window, bottom spacer: the children of `.grid-body`. */
+    private renderBodyRows(): Node[] {
+        const headerGroups = this.table!.getHeaderGroups();
+        const allRows = this.getDisplayRows();
+        const rowIndexes = new Map(allRows.map((row, index) => [row.id, index]));
+        const toggleColumnId = this.getToggleColumnId();
+        const layout = this.getDetailLayout();
+        const items = layout?.items ?? allRows.map((row) => ({ type: "master" as const, row }));
+        const itemIndexes = layout
+            ? new Map(items.flatMap((item, index) => (item.type === "master" ? [[item.row.id, index]] : [])) as [string, number][])
+            : rowIndexes;
+        const offsetOf = (index: number) => layout?.offsets[index] ?? index * rowHeight;
+        let visibleItems = items;
+        let paddingTop = 0;
+        let paddingBottom = 0;
+        const rowHeight = this._virtualizationConfig.rowHeight || 35;
+
+        if (this._virtualizationConfig.enabled) {
+            if (this.virtualRevision > 0) {
+                const { start, end } = this.virtualState.visibleRange;
+                visibleItems = items.slice(start, end);
+                paddingTop = offsetOf(Math.min(start, items.length));
+                paddingBottom = Math.max(0, offsetOf(items.length) - offsetOf(Math.min(end, items.length)));
+            } else {
+                // Defer row mount until body viewport is measured — avoids 10K+ DOM flash
+                visibleItems = [];
+                paddingBottom = offsetOf(items.length);
+            }
+        }
+
+        return [
+            <div style={`height: ${paddingTop}px`}></div>,
+            ...visibleItems.map(({ type, row }, rowIndex) => {
+                if (type === "detail") {
+                    return this.renderDetailRow(row, itemIndexes.get(row.id)! + headerGroups.length + 2);
+                }
+                const rangeRowIndex = rowIndexes.get(row.id) ?? -1;
+                const isDraggingRow = this.draggingRowId === row.id;
+                const isDragOverRow = this.dragOverRowId === row.id;
+
+                if (this.isFullWidthRowByTableRow(row)) {
+                    const fullWidthContent = renderComponent(
+                        this._componentsConfig.fullWidthRowComponent!,
+                        { row },
+                    );
+                    return (
+                        <div
+                            key={row.id}
+                            className={`grid-row grid-row-full-width ${isDraggingRow ? 'dragging' : ''} ${isDragOverRow ? 'drag-over' : ''}`}
+                            role="row"
+                            aria-rowindex={(itemIndexes.get(row.id) ?? rowIndex) + headerGroups.length + 1}
+                            data-row-id={row.id}
+                            data-full-width="true"
+                        >
+                            <div className="grid-cell grid-cell-full-width">
+                                {fullWidthContent}
+                            </div>
+                        </div>
+                    );
+                }
+
+                return (
+                <div
+                    key={`${rowIndex}-${row.id}`}
+                    className={`grid-row ${row.getIsGrouped() ? 'grid-row-grouped' : ''} ${this.treeModel ? 'grid-row-tree' : ''} ${isDraggingRow ? 'dragging' : ''} ${isDragOverRow ? 'drag-over' : ''}`}
+                    role="row"
+                    aria-rowindex={(itemIndexes.get(row.id) ?? rowIndex) + headerGroups.length + 1}
+                    aria-selected={row.getIsSelected() ? "true" : "false"}
+                    aria-expanded={row.getCanExpand() ? (row.getIsExpanded() ? "true" : "false") : undefined}
+                    data-row-id={row.id}
+                    data-selected={row.getIsSelected() ? "true" : "false"}
+                    onClick={(e: MouseEvent) => {
+                        if (
+                            this._rangeSelectionConfigIsSet &&
+                            this._rangeSelectionConfig.enabled !== false &&
+                            this._rangeSelectionConfig.combineWithRowSelection === false
+                        ) return;
+                        if (row.getIsGrouped()) {
+                            this.toggleGroup(row.id, !row.getIsExpanded());
+                            return;
+                        }
+                        if (
+                            !this._selectionConfigIsSet ||
+                            this._selectionConfig?.enabled === false
+                        ) {
+                            return;
+                        }
+                        const mode = this._selectionConfig?.mode ?? "single";
+                        if (mode === "single") {
+                            this.selectRow(row.id);
+                        } else if (e.shiftKey && this.lastSelectedRowId) {
+                            this.selectRowRange(this.lastSelectedRowId, row.id);
+                        }
+                    }}
+                    ref={(el: HTMLElement | null) => {
+                        if (el && !row.getIsGrouped()) {
+                            const rowId = row.id;
+
+                            // Cleanup existing drag-drop if any
+                            const existingCleanup = this.rowDragCleanup.get(rowId);
+                            if (existingCleanup) {
+                                existingCleanup();
+                            }
+
+                            // Make row draggable
+                            const dragCleanup = draggable({
+                                element: el,
+                                getInitialData: () => ({ rowId }),
+                                onDragStart: () => {
+                                    this.draggingRowId = rowId;
+                                },
+                                onDragEnd: () => {
+                                    this.draggingRowId = null;
+                                },
+                            });
+
+                            // Make row a drop target
+                            const dropCleanup = dropTargetForElements({
+                                element: el,
+                                getData: () => ({ rowId }),
+                                onDragEnter: () => {
+                                    if (this.draggingRowId && this.draggingRowId !== rowId) {
+                                        this.dragOverRowId = rowId;
+                                    }
+                                },
+                                onDragLeave: () => {
+                                    if (this.dragOverRowId === rowId) {
+                                        this.dragOverRowId = null;
+                                    }
+                                },
+                                onDrop: ({ source }) => {
+                                    const activeId = source.data.rowId as string;
+                                    const overId = rowId;
+                                    this.dragOverRowId = null;
+                                    this.draggingRowId = null;
+                                    if (activeId && activeId !== overId) {
+                                        this.handleRowDragEnd(activeId, overId);
+                                    }
+                                },
+                            });
+
+                            // Store cleanup function
+                            this.rowDragCleanup.set(rowId, () => {
+                                dragCleanup();
+                                dropCleanup();
+                            });
+                        }
+                    }}
+                >
+                    {row.getVisibleCells().map((cell) => {
+                        let rendered: any;
+
+                        if (cell.getIsGrouped()) {
+                            rendered = (
+                                <div className="grid-cell-group" style={{ paddingLeft: `${row.depth * 20}px` }}>
+                                    <span className="grid-group-toggle">
+                                        {row.getIsExpanded() ? '▼' : '▶'}
+                                    </span>
+                                    {flexRender(cell.column.columnDef.cell, cell.getContext())} ({getGroupLeafRowCount(row)})
+                                </div>
+                            );
+                        } else if (cell.getIsAggregated()) {
+                            rendered = flexRender(
+                                cell.column.columnDef.aggregatedCell ?? cell.column.columnDef.cell,
+                                cell.getContext()
+                            );
+                        } else if (cell.getIsPlaceholder()) {
+                            rendered = null;
+                        } else {
+                            rendered = flexRender(
+                                cell.column.columnDef.cell,
+                                cell.getContext(),
+                            );
+                        }
+
+                        if (this.treeModel && cell.column.id === toggleColumnId) {
+                            const info = this.treeModel.getNodeInfo(row.original);
+                            rendered = this.renderTreeCell(row, info?.synthetic ? info.label : rendered);
+                        }
+
+                        if (this.isMasterDetailEnabled && cell.column.id === toggleColumnId) {
+                            rendered = this.renderDetailToggle(row, rendered);
+                        }
+
+                        const column = cell.column;
+                        const isPinnedLeft = column.getIsPinned() === 'left';
+                        const isPinnedRight = column.getIsPinned() === 'right';
+                        const pinnedStyle = isPinnedLeft
+                            ? { left: `${column.getStart("left")}px`, position: 'sticky' as const, zIndex: 2 }
+                            : isPinnedRight
+                                ? { right: `${column.getAfter("right")}px`, position: 'sticky' as const, zIndex: 2 }
+                                : {};
+
+                        const columnDef = column.columnDef as ColumnDef<unknown>;
+                        const editingActive = this.isEditingEnabled();
+                        const treeNode = this.treeModel?.getNodeInfo(row.original);
+                        const cellEditable =
+                            editingActive &&
+                            !treeNode?.synthetic &&
+                            isColumnEditable(columnDef, editingActive);
+                        const isEditing =
+                            cellEditable &&
+                            this.editingState.rowId === row.id &&
+                            this.editingState.columnId === column.id;
+                        const editTrigger =
+                            this._editingConfig?.editTrigger ??
+                            (this._editingConfig?.mode === "click"
+                                ? "enter"
+                                : "doubleClick");
+
+                        const isColumnDragging = this.draggingColumnId === column.id;
+                        const isColumnDragOver = this.dragOverColumnId === column.id;
+
+                        const handleStartEdit = () => {
+                            if (cellEditable) {
+                                this.startEdit(row.id, column.id, cell.getValue());
+                            }
+                        };
+
+                        return (
+                            <div
+                                key={cell.id}
+                                // WSX restores focus after a rerender only for elements carrying data-wsx-key.
+                                data-wsx-key={isEditing ? undefined : cell.id}
+                                className={`grid-cell ${isColumnDragging ? "column-dragging" : ""} ${isColumnDragOver ? "column-drag-over" : ""}`}
+                                role="gridcell"
+                                aria-rowindex={(itemIndexes.get(row.id) ?? rowIndex) + headerGroups.length + 1}
+                                aria-colindex={this.table.getVisibleLeafColumns().findIndex((visibleColumn) => visibleColumn.id === column.id) + 1}
+                                aria-selected={row.getIsSelected() ? "true" : undefined}
+                                data-grid-cell={this._enableKeyboardNavigation ? "true" : undefined}
+                                data-row-id={row.id}
+                                data-column-id={column.id}
+                                data-pinned={column.getIsPinned() || undefined}
+                                data-range-selected={this.isCellInRange(rangeRowIndex, column.id) ? "true" : undefined}
+                                style={{ ...pinnedStyle }}
+                                onMouseDown={(e: MouseEvent) => {
+                                    if (e.button !== 0 || e.target instanceof Element && (e.target.closest("input,textarea,button,[contenteditable=true]") && (e.target !== e.currentTarget))) return;
+                                    if (this.isClipboardEnabled()) {
+                                        this.activeClipboardCell = { rowId: row.id, columnId: column.id };
+                                        (e.currentTarget as HTMLElement).focus({ preventScroll: true });
+                                    }
+                                    if (rangeRowIndex >= 0) this.startCellRange(rangeRowIndex, column.id, e);
+                                    if (this._rangeSelectionConfigIsSet && this._rangeSelectionConfig.enabled !== false) e.preventDefault();
+                                }}
+                                onMouseEnter={() => {
+                                    if (rangeRowIndex >= 0) this.extendCellRange(rangeRowIndex, column.id);
+                                }}
+                                tabIndex={this._enableKeyboardNavigation
+                                    ? (this.focusedCell
+                                        ? (this.focusedCell.rowId === row.id && this.focusedCell.columnId === column.id ? 0 : -1)
+                                        : ((rowIndexes.get(row.id) ?? rowIndex) === 0 && this.table.getVisibleLeafColumns()[0]?.id === column.id ? 0 : -1))
+                                    : (cellEditable ? 0 : this.isClipboardEnabled() ? -1 : undefined)}
+                                onFocus={() => {
+                                    if (!this._enableKeyboardNavigation) return;
+                                    // Restoring focus after a rerender fires focus again; only a real change may rerender.
+                                    if (this.focusedCell?.rowId === row.id && this.focusedCell?.columnId === column.id) return;
+                                    this.focusedCell = { rowId: row.id, columnId: column.id };
+                                }}
+                                onDblClick={
+                                    supportsDoubleClickTrigger(editTrigger)
+                                        ? handleStartEdit
+                                        : undefined
+                                }
+                                onKeyDown={(e: KeyboardEvent) => {
+                                    this.handleGridCellKeyDown(e, row.id, column.id, isEditing);
+                                    if (
+                                        !this._enableKeyboardNavigation &&
+                                        supportsEnterTrigger(editTrigger) &&
+                                        e.key === "Enter" &&
+                                        !isEditing &&
+                                        e.target === e.currentTarget
+                                    ) {
+                                        e.preventDefault();
+                                        this.focusedCell = { rowId: row.id, columnId: column.id };
+                                        handleStartEdit();
+                                    }
+                                }}
+                            >
+                                {isEditing ? (
+                                    this.renderCellEditor(
+                                        row,
+                                        column.id,
+                                        columnDef,
+                                        cell,
+                                    )
+                                ) : (
+                                    <div>{rendered}</div>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            )}),
+            <div style={`height: ${paddingBottom}px`}></div>,
+        ] as unknown as Node[];
+    }
+
+    /**
+     * A scroll only swaps the rows. Rebuilding `.grid-body` would reset its scroll position and
+     * drop the wheel events the browser has latched to it.
+     */
+    private renderRowWindow() {
+        const body = this.getAttachedBody();
+        const focused = body?.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+        // No body yet, or a field is being typed in: wsx's rerender handles and defers these.
+        if (!body || focused?.matches("input, textarea, select, [contenteditable='true']")) {
+            this.rerender();
+            return;
+        }
+        const focusKey = focused?.getAttribute("data-wsx-key");
+        body.replaceChildren(...this.renderBodyRows());
+        body.dataset.virtualRev = String(this.virtualRevision);
+        if (focusKey) {
+            Array.from(body.querySelectorAll<HTMLElement>("[data-wsx-key]"))
+                .find((el) => el.getAttribute("data-wsx-key") === focusKey)
+                ?.focus({ preventScroll: true });
+        }
+    }
+
+    private getAttachedBody(): HTMLElement | null {
+        return this.querySelector<HTMLElement>(":scope > .ac-grid > .grid-container > .grid-body");
+    }
+
     render() {
         const element = this as any;
         if (
@@ -2224,31 +2578,7 @@ export class Grid extends LightComponent {
 
         const headerGroups = this.table.getHeaderGroups();
         const allRows = this.getDisplayRows();
-        const rowIndexes = new Map(allRows.map((row, index) => [row.id, index]));
-        const toggleColumnId = this.getToggleColumnId();
-        const layout = this.getDetailLayout();
-        const items = layout?.items ?? allRows.map((row) => ({ type: "master" as const, row }));
-        const itemIndexes = layout
-            ? new Map(items.flatMap((item, index) => (item.type === "master" ? [[item.row.id, index]] : [])) as [string, number][])
-            : rowIndexes;
-        const offsetOf = (index: number) => layout?.offsets[index] ?? index * rowHeight;
-        let visibleItems = items;
-        let paddingTop = 0;
-        let paddingBottom = 0;
-        const rowHeight = this._virtualizationConfig.rowHeight || 35;
-
-        if (this._virtualizationConfig.enabled) {
-            if (this.virtualRevision > 0) {
-                const { start, end } = this.virtualState.visibleRange;
-                visibleItems = items.slice(start, end);
-                paddingTop = offsetOf(Math.min(start, items.length));
-                paddingBottom = Math.max(0, offsetOf(items.length) - offsetOf(Math.min(end, items.length)));
-            } else {
-                // Defer row mount until body viewport is measured — avoids 10K+ DOM flash
-                visibleItems = [];
-                paddingBottom = offsetOf(items.length);
-            }
-        }
+        const itemCount = this.getDetailLayout()?.items.length ?? allRows.length;
 
         // 计算列宽模板 - 固定宽度，不换行
         const columnSizes =
@@ -2281,7 +2611,7 @@ export class Grid extends LightComponent {
                 role="grid"
                 aria-label={this.ariaLabel}
                 aria-description={this.ariaDescription}
-                aria-rowcount={headerGroups.length + items.length}
+                aria-rowcount={headerGroups.length + itemCount}
                 aria-colcount={this.table.getVisibleLeafColumns().length}
                 onKeyDown={this.handleGridKeyDown}
                 data-theme-transition={this._themeTransition ? "true" : undefined}
@@ -2609,269 +2939,7 @@ export class Grid extends LightComponent {
                             requestAnimationFrame(() => this.updateVirtualization());
                         }}
                     >
-                        <div style={`height: ${paddingTop}px`}></div>
-                        {visibleItems.map(({ type, row }, rowIndex) => {
-                            if (type === "detail") {
-                                return this.renderDetailRow(row, itemIndexes.get(row.id)! + headerGroups.length + 2);
-                            }
-                            const rangeRowIndex = rowIndexes.get(row.id) ?? -1;
-                            const isDraggingRow = this.draggingRowId === row.id;
-                            const isDragOverRow = this.dragOverRowId === row.id;
-
-                            if (this.isFullWidthRowByTableRow(row)) {
-                                const fullWidthContent = renderComponent(
-                                    this._componentsConfig.fullWidthRowComponent!,
-                                    { row },
-                                );
-                                return (
-                                    <div
-                                        key={row.id}
-                                        className={`grid-row grid-row-full-width ${isDraggingRow ? 'dragging' : ''} ${isDragOverRow ? 'drag-over' : ''}`}
-                                        role="row"
-                                        aria-rowindex={(itemIndexes.get(row.id) ?? rowIndex) + headerGroups.length + 1}
-                                        data-row-id={row.id}
-                                        data-full-width="true"
-                                    >
-                                        <div className="grid-cell grid-cell-full-width">
-                                            {fullWidthContent}
-                                        </div>
-                                    </div>
-                                );
-                            }
-
-                            return (
-                            <div
-                                key={`${rowIndex}-${row.id}`}
-                                className={`grid-row ${row.getIsGrouped() ? 'grid-row-grouped' : ''} ${this.treeModel ? 'grid-row-tree' : ''} ${isDraggingRow ? 'dragging' : ''} ${isDragOverRow ? 'drag-over' : ''}`}
-                                role="row"
-                                aria-rowindex={(itemIndexes.get(row.id) ?? rowIndex) + headerGroups.length + 1}
-                                aria-selected={row.getIsSelected() ? "true" : "false"}
-                                aria-expanded={row.getCanExpand() ? (row.getIsExpanded() ? "true" : "false") : undefined}
-                                data-row-id={row.id}
-                                data-selected={row.getIsSelected() ? "true" : "false"}
-                                onClick={(e: MouseEvent) => {
-                                    if (
-                                        this._rangeSelectionConfigIsSet &&
-                                        this._rangeSelectionConfig.enabled !== false &&
-                                        this._rangeSelectionConfig.combineWithRowSelection === false
-                                    ) return;
-                                    if (row.getIsGrouped()) {
-                                        this.toggleGroup(row.id, !row.getIsExpanded());
-                                        return;
-                                    }
-                                    if (
-                                        !this._selectionConfigIsSet ||
-                                        this._selectionConfig?.enabled === false
-                                    ) {
-                                        return;
-                                    }
-                                    const mode = this._selectionConfig?.mode ?? "single";
-                                    if (mode === "single") {
-                                        this.selectRow(row.id);
-                                    } else if (e.shiftKey && this.lastSelectedRowId) {
-                                        this.selectRowRange(this.lastSelectedRowId, row.id);
-                                    }
-                                }}
-                                ref={(el: HTMLElement | null) => {
-                                    if (el && !row.getIsGrouped()) {
-                                        const rowId = row.id;
-
-                                        // Cleanup existing drag-drop if any
-                                        const existingCleanup = this.rowDragCleanup.get(rowId);
-                                        if (existingCleanup) {
-                                            existingCleanup();
-                                        }
-
-                                        // Make row draggable
-                                        const dragCleanup = draggable({
-                                            element: el,
-                                            getInitialData: () => ({ rowId }),
-                                            onDragStart: () => {
-                                                this.draggingRowId = rowId;
-                                            },
-                                            onDragEnd: () => {
-                                                this.draggingRowId = null;
-                                            },
-                                        });
-
-                                        // Make row a drop target
-                                        const dropCleanup = dropTargetForElements({
-                                            element: el,
-                                            getData: () => ({ rowId }),
-                                            onDragEnter: () => {
-                                                if (this.draggingRowId && this.draggingRowId !== rowId) {
-                                                    this.dragOverRowId = rowId;
-                                                }
-                                            },
-                                            onDragLeave: () => {
-                                                if (this.dragOverRowId === rowId) {
-                                                    this.dragOverRowId = null;
-                                                }
-                                            },
-                                            onDrop: ({ source }) => {
-                                                const activeId = source.data.rowId as string;
-                                                const overId = rowId;
-                                                this.dragOverRowId = null;
-                                                this.draggingRowId = null;
-                                                if (activeId && activeId !== overId) {
-                                                    this.handleRowDragEnd(activeId, overId);
-                                                }
-                                            },
-                                        });
-
-                                        // Store cleanup function
-                                        this.rowDragCleanup.set(rowId, () => {
-                                            dragCleanup();
-                                            dropCleanup();
-                                        });
-                                    }
-                                }}
-                            >
-                                {row.getVisibleCells().map((cell) => {
-                                    let rendered: any;
-
-                                    if (cell.getIsGrouped()) {
-                                        rendered = (
-                                            <div className="grid-cell-group" style={{ paddingLeft: `${row.depth * 20}px` }}>
-                                                <span className="grid-group-toggle">
-                                                    {row.getIsExpanded() ? '▼' : '▶'}
-                                                </span>
-                                                {flexRender(cell.column.columnDef.cell, cell.getContext())} ({getGroupLeafRowCount(row)})
-                                            </div>
-                                        );
-                                    } else if (cell.getIsAggregated()) {
-                                        rendered = flexRender(
-                                            cell.column.columnDef.aggregatedCell ?? cell.column.columnDef.cell,
-                                            cell.getContext()
-                                        );
-                                    } else if (cell.getIsPlaceholder()) {
-                                        rendered = null;
-                                    } else {
-                                        rendered = flexRender(
-                                            cell.column.columnDef.cell,
-                                            cell.getContext(),
-                                        );
-                                    }
-
-                                    if (this.treeModel && cell.column.id === toggleColumnId) {
-                                        const info = this.treeModel.getNodeInfo(row.original);
-                                        rendered = this.renderTreeCell(row, info?.synthetic ? info.label : rendered);
-                                    }
-
-                                    if (this.isMasterDetailEnabled && cell.column.id === toggleColumnId) {
-                                        rendered = this.renderDetailToggle(row, rendered);
-                                    }
-
-                                    const column = cell.column;
-                                    const isPinnedLeft = column.getIsPinned() === 'left';
-                                    const isPinnedRight = column.getIsPinned() === 'right';
-                                    const pinnedStyle = isPinnedLeft
-                                        ? { left: `${column.getStart("left")}px`, position: 'sticky' as const, zIndex: 2 }
-                                        : isPinnedRight
-                                            ? { right: `${column.getAfter("right")}px`, position: 'sticky' as const, zIndex: 2 }
-                                            : {};
-
-                                    const columnDef = column.columnDef as ColumnDef<unknown>;
-                                    const editingActive = this.isEditingEnabled();
-                                    const treeNode = this.treeModel?.getNodeInfo(row.original);
-                                    const cellEditable =
-                                        editingActive &&
-                                        !treeNode?.synthetic &&
-                                        isColumnEditable(columnDef, editingActive);
-                                    const isEditing =
-                                        cellEditable &&
-                                        this.editingState.rowId === row.id &&
-                                        this.editingState.columnId === column.id;
-                                    const editTrigger =
-                                        this._editingConfig?.editTrigger ??
-                                        (this._editingConfig?.mode === "click"
-                                            ? "enter"
-                                            : "doubleClick");
-
-                                    const isColumnDragging = this.draggingColumnId === column.id;
-                                    const isColumnDragOver = this.dragOverColumnId === column.id;
-
-                                    const handleStartEdit = () => {
-                                        if (cellEditable) {
-                                            this.startEdit(row.id, column.id, cell.getValue());
-                                        }
-                                    };
-
-                                    return (
-                                        <div
-                                            key={cell.id}
-                                            // WSX restores focus after a rerender only for elements carrying data-wsx-key.
-                                            data-wsx-key={isEditing ? undefined : cell.id}
-                                            className={`grid-cell ${isColumnDragging ? "column-dragging" : ""} ${isColumnDragOver ? "column-drag-over" : ""}`}
-                                            role="gridcell"
-                                            aria-rowindex={(itemIndexes.get(row.id) ?? rowIndex) + headerGroups.length + 1}
-                                            aria-colindex={this.table.getVisibleLeafColumns().findIndex((visibleColumn) => visibleColumn.id === column.id) + 1}
-                                            aria-selected={row.getIsSelected() ? "true" : undefined}
-                                            data-grid-cell={this._enableKeyboardNavigation ? "true" : undefined}
-                                            data-row-id={row.id}
-                                            data-column-id={column.id}
-                                            data-pinned={column.getIsPinned() || undefined}
-                                            data-range-selected={this.isCellInRange(rangeRowIndex, column.id) ? "true" : undefined}
-                                            style={{ ...pinnedStyle }}
-                                            onMouseDown={(e: MouseEvent) => {
-                                                if (e.button !== 0 || e.target instanceof Element && (e.target.closest("input,textarea,button,[contenteditable=true]") && (e.target !== e.currentTarget))) return;
-                                                if (this.isClipboardEnabled()) {
-                                                    this.activeClipboardCell = { rowId: row.id, columnId: column.id };
-                                                    (e.currentTarget as HTMLElement).focus({ preventScroll: true });
-                                                }
-                                                if (rangeRowIndex >= 0) this.startCellRange(rangeRowIndex, column.id, e);
-                                                if (this._rangeSelectionConfigIsSet && this._rangeSelectionConfig.enabled !== false) e.preventDefault();
-                                            }}
-                                            onMouseEnter={() => {
-                                                if (rangeRowIndex >= 0) this.extendCellRange(rangeRowIndex, column.id);
-                                            }}
-                                            tabIndex={this._enableKeyboardNavigation
-                                                ? (this.focusedCell
-                                                    ? (this.focusedCell.rowId === row.id && this.focusedCell.columnId === column.id ? 0 : -1)
-                                                    : ((rowIndexes.get(row.id) ?? rowIndex) === 0 && this.table.getVisibleLeafColumns()[0]?.id === column.id ? 0 : -1))
-                                                : (cellEditable ? 0 : this.isClipboardEnabled() ? -1 : undefined)}
-                                            onFocus={() => {
-                                                if (!this._enableKeyboardNavigation) return;
-                                                // Restoring focus after a rerender fires focus again; only a real change may rerender.
-                                                if (this.focusedCell?.rowId === row.id && this.focusedCell?.columnId === column.id) return;
-                                                this.focusedCell = { rowId: row.id, columnId: column.id };
-                                            }}
-                                            onDblClick={
-                                                supportsDoubleClickTrigger(editTrigger)
-                                                    ? handleStartEdit
-                                                    : undefined
-                                            }
-                                            onKeyDown={(e: KeyboardEvent) => {
-                                                this.handleGridCellKeyDown(e, row.id, column.id, isEditing);
-                                                if (
-                                                    !this._enableKeyboardNavigation &&
-                                                    supportsEnterTrigger(editTrigger) &&
-                                                    e.key === "Enter" &&
-                                                    !isEditing &&
-                                                    e.target === e.currentTarget
-                                                ) {
-                                                    e.preventDefault();
-                                                    this.focusedCell = { rowId: row.id, columnId: column.id };
-                                                    handleStartEdit();
-                                                }
-                                            }}
-                                        >
-                                            {isEditing ? (
-                                                this.renderCellEditor(
-                                                    row,
-                                                    column.id,
-                                                    columnDef,
-                                                    cell,
-                                                )
-                                            ) : (
-                                                <div>{rendered}</div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )})}
-                        <div style={`height: ${paddingBottom}px`}></div>
+                        {this.renderBodyRows()}
                     </div>
                     {this.activeOverlayComponent && (
                         <div className="grid-overlay" data-overlay-type={this.isLoadingOverlay ? "loading" : "no-rows"}>
