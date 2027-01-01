@@ -1004,3 +1004,34 @@ test("RFC-0020 renders a three-level tree, toggles expand/collapse, and indents 
     await expect(rows).toHaveCount(2);
     expect(await rowIds()).toEqual(['tree:["Engineering"]', 'tree:["Sales"]']);
 });
+
+test("RFC-0021 expands a sub-grid under its master row and keeps virtual scroll height", async ({ page }) => {
+    await page.goto("/?rfc=0021");
+    await gridReady(page);
+
+    const grid = page.locator("wsx-ac-grid").first();
+    const body = grid.locator(":scope > .ac-grid > .grid-container > .grid-body");
+    const details = grid.locator(".grid-row-detail");
+    const scrollHeight = () => body.evaluate((el) => el.scrollHeight);
+    const before = await scrollHeight();
+    expect(before).toBeGreaterThan(200 * 30);
+
+    const masterId = await body.locator(".grid-row:has(.grid-detail-toggle)").first().getAttribute("data-row-id");
+    const master = body.locator(`:scope > .grid-row[data-row-id='${masterId}']`);
+    await master.locator(".grid-detail-toggle").click();
+    await expect(details).toHaveCount(1);
+    await expect(details).toContainText("Order 1 of");
+    expect(await master.evaluate((el) => el.nextElementSibling?.className)).toBe("grid-row-detail");
+    await expect.poll(scrollHeight).toBe(before + 150);
+
+    // Sorting rebuilds the rows; the sub-grid stays with its master and is not duplicated.
+    await grid.getByRole("columnheader", { name: "First Name" }).first().click();
+    await body.evaluate((el) => (el.scrollTop = 0));
+    await expect(grid.locator("wsx-ac-grid > .ac-grid")).toHaveCount(await grid.locator("wsx-ac-grid").count());
+
+    await expect(async () => {
+        await body.evaluate((el) => (el.scrollTop = el.scrollHeight));
+        // 200 rows, one header row and the expanded detail, if its master is not below the fold.
+        await expect(body.locator(".grid-row").last()).toHaveAttribute("aria-rowindex", "202", { timeout: 500 });
+    }).toPass();
+});

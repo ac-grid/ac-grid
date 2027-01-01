@@ -26,6 +26,7 @@ export type {
   PaginationInfo,
   PaginatedData,
 } from "./types/pagination";
+export type { DetailRowParams, GridMasterDetailOptions } from "./types/master-detail";
 export type { GridSelectionConfig } from "./types/selection";
 export type { ClipboardCellParams, ClipboardPasteParams, GridClipboardConfig } from "./types/clipboard";
 export type { CellRange, GridRangeSelectionConfig } from "./types/range-selection";

@@ -5,6 +5,7 @@ export class Virtualizer {
     private scrollTop: number = 0;
     private containerHeight: number = 0;
     private totalCount: number = 0;
+    private offsets?: number[];
 
     constructor(config: GridVirtualizationConfig) {
         this.config = config;
@@ -14,7 +15,9 @@ export class Virtualizer {
         this.config = { ...this.config, ...config };
     }
 
-    updateState(scrollTop: number, containerHeight: number, totalCount: number) {
+    /** `offsets` (item tops plus total height) switches from fixed to variable row heights. */
+    updateState(scrollTop: number, containerHeight: number, totalCount: number, offsets?: number[]) {
+        this.offsets = offsets;
         this.scrollTop = scrollTop;
         this.containerHeight = containerHeight;
         this.totalCount = totalCount;
@@ -23,7 +26,7 @@ export class Virtualizer {
     getVirtualState(): VirtualizerState {
         const rowHeight = this.config.rowHeight ?? 35;
         const overscan = this.config.overscan ?? 5;
-        const totalHeight = this.totalCount * rowHeight;
+        const totalHeight = this.offsets?.[this.totalCount] ?? this.totalCount * rowHeight;
 
         // RFC-0005：未启用或容器高度未测量时，不裁剪行，但总高度仍为 totalCount * rowHeight
         if (!this.config.enabled || this.containerHeight === 0) {
@@ -32,6 +35,15 @@ export class Virtualizer {
                 containerHeight: this.containerHeight,
                 totalHeight,
                 visibleRange: { start: 0, end: this.totalCount }
+            };
+        }
+
+        if (this.offsets) {
+            return {
+                scrollTop: this.scrollTop,
+                containerHeight: this.containerHeight,
+                totalHeight,
+                visibleRange: this.getOffsetRange(this.offsets, overscan),
             };
         }
 
@@ -57,6 +69,26 @@ export class Virtualizer {
                 start: clampedStart,
                 end: Math.max(clampedStart, endIndex),
             },
+        };
+    }
+
+    private getOffsetRange(offsets: number[], overscan: number) {
+        // Index of the item covering `position`: the last offset <= position.
+        const indexAt = (position: number) => {
+            let low = 0;
+            let high = Math.max(0, this.totalCount - 1);
+            while (low < high) {
+                const middle = Math.ceil((low + high) / 2);
+                if (offsets[middle] <= position) low = middle;
+                else high = middle - 1;
+            }
+            return low;
+        };
+        const maxScrollTop = Math.max(0, offsets[this.totalCount] - this.containerHeight);
+        const top = Math.min(this.scrollTop, maxScrollTop);
+        return {
+            start: Math.max(0, indexAt(top) - overscan),
+            end: Math.min(this.totalCount, indexAt(top + this.containerHeight - 1) + 1 + overscan),
         };
     }
 }
