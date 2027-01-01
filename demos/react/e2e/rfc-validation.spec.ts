@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { domQuiet, gridReady } from "./helpers";
 
@@ -1035,3 +1035,68 @@ test("RFC-0021 expands a sub-grid under its master row and keeps virtual scroll 
         await expect(body.locator(".grid-row").last()).toHaveAttribute("aria-rowindex", "202", { timeout: 500 });
     }).toPass();
 });
+
+const bodyOf = (page: Page) =>
+    page.locator("wsx-ac-grid").first().locator(":scope > .ac-grid > .grid-container > .grid-body");
+
+/** Rows painted in the viewport must cover it from top to bottom with consecutive aria-rowindex. */
+const viewportGaps = (body: Locator) =>
+    body.evaluate((el) => {
+        const view = el.getBoundingClientRect();
+        const bottom = view.top + el.clientHeight;
+        const rows = [...el.querySelectorAll(":scope > .grid-row, :scope > .grid-row-detail")]
+            .map((row) => ({ rect: row.getBoundingClientRect(), index: Number(row.getAttribute("aria-rowindex")) }))
+            .filter(({ rect }) => rect.bottom > view.top && rect.top < bottom);
+        if (rows.length === 0) return "no rows in view";
+        if (rows[0].rect.top > view.top + 1) return `blank top ${rows[0].rect.top - view.top}px`;
+        if (rows.at(-1)!.rect.bottom < bottom - 1) return `blank bottom ${bottom - rows.at(-1)!.rect.bottom}px`;
+        const broken = rows.findIndex((row, i) => i > 0 && row.index !== rows[i - 1].index + 1);
+        return broken < 0 ? "none" : `rowindex ${rows[broken - 1].index} then ${rows[broken].index}`;
+    });
+
+for (const rfc of ["0005", "0021"]) {
+    test(`RFC-${rfc} keeps scrolling down under the mouse wheel`, async ({ page }) => {
+        await page.goto(`/?rfc=${rfc}`);
+        await gridReady(page);
+        const body = bodyOf(page);
+        await body.hover();
+
+        let previous = 0;
+        for (let step = 0; step < 8; step++) {
+            await page.mouse.wheel(0, 300);
+            await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(previous + 200);
+            previous = await body.evaluate((el) => el.scrollTop);
+            await expect.poll(() => viewportGaps(body)).toBe("none");
+        }
+    });
+}
+
+for (const virtual of [true, false]) {
+    test(`RFC-0021 expanding after scrolling keeps the position (virtual: ${virtual})`, async ({ page }) => {
+        await page.goto("/?rfc=0021");
+        await gridReady(page);
+        const grid = page.locator("wsx-ac-grid").first();
+        if (!virtual) {
+            await grid.evaluate((el) => {
+                (el as unknown as { virtualization: unknown }).virtualization = { enabled: false, rowHeight: 33 };
+            });
+        }
+        const body = bodyOf(page);
+        await body.hover();
+        await page.mouse.wheel(0, 500);
+        await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(500);
+        await expect.poll(() => viewportGaps(body)).toBe("none");
+
+        // A toggle well inside the viewport, so the click itself does not scroll.
+        const view = (await body.boundingBox())!;
+        const toggles = body.locator(":scope > .grid-row .grid-detail-toggle");
+        const boxes = await Promise.all((await toggles.all()).map((toggle) => toggle.boundingBox()));
+        const target = boxes.find((box) => box!.y > view.y + 60)!;
+        await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2);
+
+        await expect(grid.locator(".grid-row-detail")).toHaveCount(1);
+        await expect(grid.locator(".grid-row-detail")).toBeInViewport();
+        await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(500);
+        await expect.poll(() => viewportGaps(body)).toBe("none");
+    });
+}
