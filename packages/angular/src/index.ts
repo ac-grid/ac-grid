@@ -21,7 +21,7 @@ import type { ColumnDef, GridConfiguration } from "@ac-grid/core";
 export class AcGrid<TData> implements AfterViewInit, OnChanges {
   @Input({ required: true }) data!: TData[];
   @Input({ required: true }) columns!: ColumnDef<TData, any>[];
-  @Input() gridProps: GridConfiguration = {};
+  @Input() gridProps: GridConfiguration<TData> = {};
   @ViewChild("grid", { static: true })
   private gridElement!: ElementRef<HTMLElement>;
 

@@ -958,3 +958,49 @@ test("RFC-0017 renders rows and columns through the React adapter and updates pr
         paginationConfig: undefined,
     });
 });
+
+test("RFC-0020 renders a three-level tree, toggles expand/collapse, and indents rows by depth", async ({ page }) => {
+    await page.goto("/?rfc=0020");
+    await gridReady(page);
+
+    const grid = page.locator("wsx-ac-grid");
+    await expect(grid.locator('[role="columnheader"]').first()).toContainText("Organization");
+
+    const rows = grid.locator(".grid-row");
+    const rowIds = () => rows.evaluateAll((elements) => elements.map((el) => el.getAttribute("data-row-id")));
+    const paddingLeftFor = (rowId: string) =>
+        grid.locator(`.grid-row[data-row-id='${rowId}'] .grid-tree-cell`).evaluate(
+            (el) => getComputedStyle(el).paddingLeft,
+        );
+
+    // Initially collapsed: only root nodes visible
+    await expect(rows).toHaveCount(2);
+    expect(await rowIds()).toEqual(['tree:["Engineering"]', 'tree:["Sales"]']);
+    expect(await paddingLeftFor('tree:["Engineering"]')).toBe("0px");
+
+    // Expand Engineering -> Platform becomes visible at depth 1 (20px)
+    await grid.locator(`.grid-row[data-row-id='tree:["Engineering"]'] .grid-tree-toggle`).click();
+    await expect(rows).toHaveCount(3);
+    expect(await rowIds()).toEqual([
+        'tree:["Engineering"]',
+        'tree:["Engineering","Platform"]',
+        'tree:["Sales"]',
+    ]);
+    expect(await paddingLeftFor('tree:["Engineering","Platform"]')).toBe("20px");
+
+    // Expand Platform -> Ada becomes visible at depth 2 (40px)
+    await grid.locator(`.grid-row[data-row-id='tree:["Engineering","Platform"]'] .grid-tree-toggle`).click();
+    await expect(rows).toHaveCount(4);
+    expect(await rowIds()).toEqual([
+        'tree:["Engineering"]',
+        'tree:["Engineering","Platform"]',
+        'tree:["Engineering","Platform","Ada"]',
+        'tree:["Sales"]',
+    ]);
+    expect(await paddingLeftFor('tree:["Engineering","Platform","Ada"]')).toBe("40px");
+
+    // Collapse Engineering -> back to 2 root rows in original order
+    await grid.locator(`.grid-row[data-row-id='tree:["Engineering"]'] .grid-tree-toggle`).click();
+    await expect(rows).toHaveCount(2);
+    expect(await rowIds()).toEqual(['tree:["Engineering"]', 'tree:["Sales"]']);
+});

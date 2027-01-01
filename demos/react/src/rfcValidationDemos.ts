@@ -32,6 +32,7 @@ export const RFC_VALIDATION_ORDER = [
   "0017",
   "0018",
   "0019",
+  "0020",
   "0022",
   "0023",
   "0029",
@@ -83,6 +84,46 @@ export interface RfcValidationSpec {
   /** Page has no grid (RFC-0030 is a standalone engine). */
   hideGrid?: boolean;
 }
+
+/** Deterministic three-level hierarchy rows for RFC-0020 (path encoded in userId). */
+const RFC_0020_DATA: Person[] = [
+  {
+    userId: "Engineering",
+    firstName: "Engineering",
+    lastName: "Division",
+    age: 12,
+    visits: 420,
+    progress: 85,
+    status: "single",
+  },
+  {
+    userId: "Engineering/Platform",
+    firstName: "Platform",
+    lastName: "Core Team",
+    age: 6,
+    visits: 210,
+    progress: 90,
+    status: "relationship",
+  },
+  {
+    userId: "Engineering/Platform/Ada",
+    firstName: "Ada",
+    lastName: "Lovelace",
+    age: 36,
+    visits: 980,
+    progress: 96,
+    status: "complicated",
+  },
+  {
+    userId: "Sales",
+    firstName: "Sales",
+    lastName: "Global",
+    age: 8,
+    visits: 310,
+    progress: 72,
+    status: "single",
+  },
+];
 
 const PERSON_COLUMNS: ColumnDef<Person>[] = [
   {
@@ -499,6 +540,40 @@ export const RFC_VALIDATION_SPECS: Record<RfcValidationId, RfcValidationSpec> =
         columns,
         components: {
           noRowsOverlayComponent: () => "No matching rows",
+        },
+      }),
+    },
+    "0020": {
+      id: "0020",
+      title: "Tree Data",
+      multicaIssue: "DEV-22",
+      hint: "树形数据：通过 getDataPath 构建三层树结构，初始折叠，支持展开/折叠与按 depth 缩进。",
+      rowCount: RFC_0020_DATA.length,
+      showGlobalSearch: false,
+      columns: [
+        {
+          accessorKey: "lastName",
+          id: "lastName",
+          header: "Team / Role",
+          size: 160,
+        },
+        {
+          accessorKey: "age",
+          id: "age",
+          header: "Age",
+          size: 100,
+        },
+      ],
+      buildOptions: (_data, columns) => ({
+        data: RFC_0020_DATA,
+        columns,
+        className: "h-full w-full",
+        treeData: true,
+        getDataPath: (person) => person.userId.split("/"),
+        autoGroupColumnDef: {
+          id: "org",
+          header: "Organization",
+          size: 220,
         },
       }),
     },

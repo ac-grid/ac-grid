@@ -158,16 +158,22 @@ export class Grid extends LightComponent {
     public set treeData(value: boolean) {
         this._treeData = Boolean(value);
         this.updateTable();
+        this.updateVirtualization();
+        this.rerender();
     }
     public get getDataPath(): TreeDataPath<any> | undefined { return this._getDataPath; }
     public set getDataPath(value: TreeDataPath<any> | undefined) {
         this._getDataPath = value;
         this.updateTable();
+        this.updateVirtualization();
+        this.rerender();
     }
     public get autoGroupColumnDef(): ColumnDef<any, any> | undefined { return this._autoGroupColumnDef; }
     public set autoGroupColumnDef(value: ColumnDef<any, any> | undefined) {
         this._autoGroupColumnDef = value;
         this.updateTable();
+        this.updateVirtualization();
+        this.rerender();
     }
 
     public get statePersistence(): GridStatePersistence | undefined { return this._statePersistence; }
@@ -1759,7 +1765,6 @@ export class Grid extends LightComponent {
             getSortedRowModel: getSortedRowModel(),
             ...(this.treeModel && {
                 getSubRows: this.treeModel.getSubRows,
-                getRowId: this.treeModel.getRowId,
                 getExpandedRowModel: getExpandedRowModel(),
             }),
             ...(this._sortingConfigIsSet &&

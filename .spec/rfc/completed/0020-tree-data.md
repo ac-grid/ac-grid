@@ -1,10 +1,10 @@
 # RFC-0020: 树形数据 (Tree Data)
 
-**Status:** Approved
+**Status:** Implemented
 **Version:** 1.1.0
 **Author:** Albert Li
 **Date:** 2026-06-28
-**Related:** [RFC-0005 Virtual Scrolling](./completed/0005-virtual-scrolling.md), [RFC-0010 Grouping and Aggregation](./completed/0010-grouping-aggregation.md)
+**Related:** [RFC-0005 Virtual Scrolling](0005-virtual-scrolling.md), [RFC-0010 Grouping and Aggregation](0010-grouping-aggregation.md)
 
 ## Summary
 
@@ -53,4 +53,4 @@ interface GridOptions {
 ## References
 
 - [AG Grid Tree Data](https://www.ag-grid.com/javascript-data-grid/tree-data/)
-- [PARITY_MATRIX](../PARITY_MATRIX.md)
+- [PARITY_MATRIX](../../PARITY_MATRIX.md)

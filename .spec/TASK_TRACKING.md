@@ -84,7 +84,6 @@
 ## Active
 
 - [ ] Track RFC 0016: Theme system architecture (RFC 0016)
-- [ ] Track RFC 0020: Tree data (RFC 0020)
 - [ ] Track RFC 0021: Master/detail (RFC 0021)
 - [ ] Track RFC 0024: Pivot mode (RFC 0024)
 - [ ] Track RFC 0025: Advanced Excel export (RFC 0025)
@@ -151,3 +150,5 @@
 - [x] Implement RFC 0058: Runtime test of the ECharts adapter on ECharts 6 (RFC 0058)
 - [x] Track RFC 0033: E2E test infrastructure (RFC 0033)
 - [x] Track RFC 0035: RFC-0010 E2E coverage (RFC 0035)
+- [x] Track RFC 0020: Tree data (RFC 0020)
+

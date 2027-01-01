@@ -102,7 +102,7 @@
 
 | 功能                     | AG Grid    | AC Grid | RFC                                               | 版本   |
 | ------------------------ | ---------- | ------- | ------------------------------------------------- | ------ |
-| 树形数据                 | Enterprise | 📝      | [0020](./rfc/0020-tree-data.md)                       | v1.1.0 |
+| 树形数据                 | Enterprise | 📝      | [0020](rfc/completed/0020-tree-data.md)                       | v1.1.0 |
 | 主从表格 (Master/Detail) | Enterprise | 📝      | [0021](./rfc/0021-master-detail.md)                   | v1.1.0 |
 | 范围选择                 | Enterprise | ✅      | [0022](./rfc/completed/0022-range-selection.md)       | v1.1.0 |
 | 剪贴板操作               | Enterprise | ✅      | [0023](./rfc/completed/0023-clipboard-operations.md) | v1.1.0 |

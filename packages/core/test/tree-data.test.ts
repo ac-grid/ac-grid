@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { waitFor } from "@testing-library/dom";
 import "../src/components/Grid.wsx";
 import { createTreeData } from "../src/utils/tree-data";
+import { createGrid } from "../src/utils/create-grid";
+import { syncGridProperties } from "../src/utils/framework-bindings";
 
 interface Item {
   name: string;
@@ -217,5 +219,139 @@ describe("Grid tree data", () => {
     ).map((row) => row.dataset.rowId);
     expect(new Set(renderedIds).size).toBe(renderedIds.length);
     expect(renderedIds).toContain(lastId);
+  });
+
+  it("supports createGrid with treeData enabled and throws when getDataPath is missing", async () => {
+    const data = [
+      { userId: "eng", name: "Engineering", path: ["Engineering"] },
+      { userId: "plat", name: "Platform", path: ["Engineering", "Platform"] },
+      { userId: "sales", name: "Sales", path: ["Sales"] },
+    ];
+    const columns = [{ accessorKey: "name", header: "Name" }];
+    const grid = createGrid({
+      data,
+      columns,
+      treeData: true,
+      getDataPath: getPath,
+      autoGroupColumnDef: { id: "org", header: "Organization" },
+      container,
+    }) as any;
+
+    const rows = () =>
+      Array.from(root(grid).querySelectorAll<HTMLElement>(".grid-row"));
+    await waitFor(() =>
+      expect(rows().map((row) => row.getAttribute("data-row-id"))).toEqual([
+        'tree:["Engineering"]',
+        'tree:["Sales"]',
+      ]),
+    );
+
+    rows()[0]!.querySelector<HTMLButtonElement>(".grid-tree-toggle")!.click();
+    await waitFor(() =>
+      expect(rows().map((row) => row.getAttribute("data-row-id"))).toEqual([
+        'tree:["Engineering"]',
+        'tree:["Engineering","Platform"]',
+        'tree:["Sales"]',
+      ]),
+    );
+
+    expect(() =>
+      createGrid({
+        data,
+        columns,
+        treeData: true,
+      }),
+    ).toThrow(TypeError);
+    expect(() =>
+      createGrid({
+        data,
+        columns,
+        treeData: true,
+      }),
+    ).toThrow("getDataPath is required when treeData is enabled");
+  });
+
+  it("supports syncGridProperties when treeData precedes getDataPath and when disabling or removing treeData", async () => {
+    const data = [
+      { userId: "eng", name: "Engineering", path: ["Engineering"] },
+      { userId: "plat", name: "Platform", path: ["Engineering", "Platform"] },
+      { userId: "sales", name: "Sales", path: ["Sales"] },
+    ];
+    const columns = [{ accessorKey: "name", header: "Name" }];
+    const grid = document.createElement("wsx-ac-grid") as any;
+    container.appendChild(grid);
+
+    syncGridProperties(grid, {
+      data,
+      columns,
+      gridProps: {
+        treeData: true,
+        getDataPath: getPath,
+        autoGroupColumnDef: { id: "org", header: "Organization" },
+      },
+    });
+
+    const rows = () =>
+      Array.from(root(grid).querySelectorAll<HTMLElement>(".grid-row"));
+    await waitFor(() => {
+      expect(rows().map((row) => row.getAttribute("data-row-id"))).toEqual([
+        'tree:["Engineering"]',
+        'tree:["Sales"]',
+      ]);
+      expect(grid._isRendering).toBe(false);
+    });
+
+    // Removing treeData and getDataPath together must disable treeData first without throwing
+    expect(() =>
+      syncGridProperties(grid, {
+        data,
+        columns,
+        gridProps: {},
+      }),
+    ).not.toThrow();
+    await waitFor(() => {
+      expect(root(grid).querySelectorAll(".grid-row")).toHaveLength(3);
+      expect(grid._isRendering).toBe(false);
+    });
+    expect(root(grid).querySelector(".grid-tree-toggle")).toBeNull();
+
+    // Re-enabling and then setting treeData: false without getDataPath also succeeds
+    syncGridProperties(grid, {
+      data,
+      columns,
+      gridProps: {
+        treeData: true,
+        getDataPath: getPath,
+      },
+    });
+    await waitFor(() => {
+      expect(root(grid).querySelectorAll(".grid-row")).toHaveLength(2);
+      expect(grid._isRendering).toBe(false);
+    });
+
+    expect(() =>
+      syncGridProperties(grid, {
+        data,
+        columns,
+        gridProps: {
+          treeData: false,
+        },
+      }),
+    ).not.toThrow();
+    await waitFor(() =>
+      expect(root(grid).querySelectorAll(".grid-row")).toHaveLength(3),
+    );
+    expect(root(grid).querySelector(".grid-tree-toggle")).toBeNull();
+
+    const invalidGrid = document.createElement("wsx-ac-grid") as any;
+    expect(() =>
+      syncGridProperties(invalidGrid, {
+        data,
+        columns,
+        gridProps: {
+          treeData: true,
+        },
+      }),
+    ).toThrow("getDataPath is required when treeData is enabled");
   });
 });

@@ -230,10 +230,14 @@ export function createGrid<TData extends { userId?: string }>(
     gridElement.groupingConfig = grouping;
   }
 
-  if (options.treeData) {
-    gridElement.treeData = true;
+  if (options.getDataPath !== undefined) {
     gridElement.getDataPath = options.getDataPath;
+  }
+  if (options.autoGroupColumnDef !== undefined) {
     gridElement.autoGroupColumnDef = options.autoGroupColumnDef;
+  }
+  if (options.treeData !== undefined) {
+    gridElement.treeData = options.treeData;
   }
 
   if (clipboard) {
