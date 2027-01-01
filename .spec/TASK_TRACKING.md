@@ -151,4 +151,3 @@
 - [x] Track RFC 0033: E2E test infrastructure (RFC 0033)
 - [x] Track RFC 0035: RFC-0010 E2E coverage (RFC 0035)
 - [x] Track RFC 0020: Tree data (RFC 0020)
-
