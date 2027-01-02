@@ -107,11 +107,25 @@ describe("Grid pivot mode (RFC-0024)", () => {
         expect(grid.getPinnedColumns()).toEqual({ left: ["region", "sales"], right: [] });
     });
 
+    it.each(["pivot:x", "pivot:[x"])("pins and unpins an ordinary column with the id %s", (id) => {
+        const grid = mount({ columns: [{ accessorKey: id, header: "X" }], pivot: { pivotMode: false } });
+
+        grid.pinColumn(id, "left");
+        grid.pinColumn(id, "right");
+        expect(grid.getPinnedColumns()).toEqual({ left: [], right: [id] });
+
+        grid.unpinColumn(id);
+        expect(grid.getPinnedColumns()).toEqual({ left: [], right: [] });
+    });
+
     it("keeps the selected group selected when data is replaced", () => {
         const grid = mount({ selection: { enabled: true, mode: "single" } });
         grid.selectRow(grid.table.getRowModel().rows[1].id);
 
-        grid.data = [{ region: "North", year: 2024, sales: 1 }, ...[...data].reverse()];
+        grid.data = [...data].reverse();
+
+        // West moved from row 1 to row 0, so an index-based row id would now select East.
+        expect(values(grid).map(([region]) => region)).toEqual(["West", "East"]);
 
         expect(grid.getSelectedRows().map((row: any) => row.original.region)).toEqual(["West"]);
     });

@@ -155,8 +155,10 @@ export function collapsePivotPinning(
 
 /** Removes pins left on columns generated from `sourceId`, including ones no longer in the result. */
 export function dropGeneratedPins(pinning: ColumnPinningState, sourceId: string): ColumnPinningState {
+    // Matched as text, not parsed: a user column id may start with "pivot:" too.
+    const last = `${JSON.stringify(sourceId)}]`;
     const generatedFromSource = (id: string) =>
-        id.startsWith("pivot:") && JSON.parse(id.slice("pivot:".length)).at(-1) === sourceId;
+        id === `pivot:[${last}` || (id.startsWith("pivot:[") && id.endsWith(`,${last}`));
     const drop = (ids: string[] = []) => ids.filter((id) => !generatedFromSource(id));
     return { left: drop(pinning.left), right: drop(pinning.right) };
 }
