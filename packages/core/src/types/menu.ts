@@ -1,5 +1,5 @@
 import type { Column, Row, SortingState } from "@tanstack/table-core";
-import type { ExportOptions } from "./export";
+import type { ExportOptions, ExcelExportParams } from "./export";
 import type { GridElement } from "./range-chart";
 
 export type BuiltInMenuItem =
@@ -31,6 +31,7 @@ export interface MenuItemDef<TData = unknown> {
 export interface GridApi<TData = unknown> extends GridElement {
   getSelectedRows(): Row<TData>[];
   exportToCSV(options?: ExportOptions): void;
+  exportDataAsExcel(params?: ExcelExportParams): Promise<void>;
   pinColumn(columnId: string, position: "left" | "right" | false): void;
   unpinColumn(columnId: string): void;
   autoSizeColumn(columnId: string): void;

@@ -1,3 +1,4 @@
+import type { ExcelExportParams } from "./export";
 import type { CellRange } from "./range-selection";
 import type { GridState, GridStateKey, GridStatePatch } from "./grid-state";
 import type { ColumnDef } from "./column";
@@ -22,6 +23,7 @@ export interface GridChartThemeOverrides {
 }
 
 export interface GridElement extends HTMLElement {
+  exportDataAsExcel(options?: ExcelExportParams): Promise<void>;
   treeData: boolean;
   getDataPath?: (data: unknown) => string[];
   autoGroupColumnDef?: ColumnDef<unknown>;

@@ -73,6 +73,7 @@ AC Grid 建立「已完成 RFC 演示验收矩阵」（Demo Acceptance Matrix）
 | **0023** | 剪贴板操作 | `/?rfc=0023` | 点选单元格后 Ctrl/Cmd+C 复制其文本；点选起始格后 Ctrl/Cmd+V 按 TSV 矩阵写入相邻单元格 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0023 copies...`, `RFC-0023 pastes...`) | ✅ 达标 |
 | **0018** | Grid 状态 API | `/?rfc=0018` | 点击按钮后 `setState` 应用排序并按年龄升序重排行，`getState()` 输出含该排序；`resetState` 后排序清空 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0018 sets and resets grid state through the state API`) | ✅ 达标 |
 | **0024** | 透视模式 | `/?rfc=0024` | 按行维度分组、按透视值生成列并聚合；生成列可固定；导出 CSV 为透视结果 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0024 pivots values into pinned columns...`) | ✅ 达标 |
+| **0025** | Excel export | `/?rfc=0025` | 下载 XLSX 并验证工作表和网格数据；透视或分组行重塑不在范围内 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0025 downloads a readable Excel workbook`) | ✅ 达标 |
 | **0027** | 工具面板与状态栏 | `/?rfc=0027` | 侧边面板隐藏/恢复列、按列过滤、选择聚合；状态栏行数与聚合摘要随之更新，面板与状态栏在虚拟滚动区域之外 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0027 tool panels and status bar`) | ✅ 达标 |
 | **0029** | 集成图表 | `/?rfc=0029` | 拖选单元格范围并创建柱状图；图表显示所选行的姓名分类和年龄数据 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0029 creates a bar chart from selected grid data`) | ✅ 达标 |
 

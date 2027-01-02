@@ -235,7 +235,7 @@ export { syncGridProperties } from "./utils/framework-bindings";
 export type { FrameworkGridProps, GridConfiguration } from "./types/framework-bindings";
 
 export { exportToCsv, rowsToCsv, escapeCsvValue, downloadFile } from "./utils/export";
-export type { ExportOptions, ExportMode, ExportColumn } from "./types/export";
+export type { ExportOptions, ExportMode, ExportColumn, ExcelExportParams, ExcelColumnStyle, ExcelFormula, ExcelSheet } from "./types/export";
 
 // 国际化 (RFC-0015)
 export {

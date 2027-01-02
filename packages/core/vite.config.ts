@@ -24,6 +24,7 @@ export default defineConfig({
         },
         rollupOptions: {
             external: [
+                "exceljs",
                 "@wsxjs/wsx-core",
                 "@tanstack/table-core",
                 "@atlaskit/pragmatic-drag-and-drop",
