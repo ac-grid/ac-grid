@@ -133,6 +133,10 @@ describe("applyGridSuggestion", () => {
     ["a class instance", new Date()],
     ["an unknown key", { highlight: [] }],
     ["sorting that is not a list", { sorting: {} }],
+    ["an all-hole sort list", { sorting: new Array(1) }],
+    ["a leading hole", { sorting: [, { id: "name", desc: true }] }],
+    ["a trailing hole", { sorting: [{ id: "name", desc: true }, ,] }],
+    ["an undefined sort item", { sorting: [undefined] }],
     ["a sort item that is not an object", { sorting: ["name"] }],
     ["an unknown sort key", { sorting: [{ id: "name", desc: true, nulls: "last" }] }],
     ["a non-string sort id", { sorting: [{ id: 1, desc: true }] }],
@@ -169,6 +173,7 @@ describe("applyGridSuggestion", () => {
     expect(() => applyGridSuggestion(grid, response as never)).toThrow("AI suggestion");
     await expect(askGrid(grid, "q", provide(response))).rejects.toThrow("AI suggestion");
     expect(grid.setState).not.toHaveBeenCalled();
+    expect(grid.getState()).toEqual(DEFAULT_GRID_STATE);
   });
 
   it("honours the grid's sorting and filtering switches", () => {
