@@ -59,6 +59,8 @@ import type { GridGroupingConfig } from "../types/grouping";
 import type { GridI18nConfig } from "../types/i18n";
 import { I18nManager, defaultI18nManager } from "../i18n/manager";
 import { Virtualizer } from "../utils/virtualizer";
+import { isServerSidePlaceholder, ServerSideStore } from "../utils/server-side-store";
+import type { IServerSideDatasource, RowModelType } from "../types/server-side";
 import { scrollToRow as scrollOffsetForRow } from "../utils/virtual-scroll";
 import {
     defaultTextFilter,
@@ -171,6 +173,15 @@ export interface GridProps<TData extends { userId?: string }> extends GridMaster
     sideBar?: SideBarDef | boolean;
     /** Bottom status bar (RFC-0027). */
     statusBar?: StatusBarDef;
+    /** Where rows come from (RFC-0031); `serverSide` needs `serverSideDatasource`. */
+    rowModelType?: RowModelType;
+    serverSideDatasource?: IServerSideDatasource<TData>;
+    /** Rows per server request (default: 100). */
+    cacheBlockSize?: number;
+    /** Server-side tree data: whether a row has children to load. */
+    isServerSideGroup?: (data: TData) => boolean;
+    /** Server-side tree data: the row's segment of `groupKeys`. */
+    getServerSideGroupKey?: (data: TData) => string;
 }
 
 /**
@@ -184,6 +195,157 @@ export class Grid extends LightComponent {
     private _getDataPath?: TreeDataPath<any>;
     private _autoGroupColumnDef?: ColumnDef<any, any>;
     private treeModel?: TreeDataModel;
+
+    private _rowModelType: RowModelType = "clientSide";
+    private _serverSideDatasource?: IServerSideDatasource<any>;
+    private _cacheBlockSize = 100;
+    private _isServerSideGroup?: (data: any) => boolean;
+    private _getServerSideGroupKey?: (data: any) => string;
+    private serverStore?: ServerSideStore<any>;
+    private serverQuery = "";
+    private serverRowsQueued = false;
+
+    public get rowModelType(): RowModelType { return this._rowModelType; }
+    public set rowModelType(value: RowModelType | undefined) {
+        this._rowModelType = value ?? "clientSide";
+        this.resetServerSide();
+    }
+    public get serverSideDatasource(): IServerSideDatasource<any> | undefined { return this._serverSideDatasource; }
+    public set serverSideDatasource(value: IServerSideDatasource<any> | undefined) {
+        if (value === this._serverSideDatasource) return;
+        this._serverSideDatasource = value;
+        this.resetServerSide();
+    }
+    public get cacheBlockSize(): number { return this._cacheBlockSize; }
+    public set cacheBlockSize(value: number | undefined) {
+        this._cacheBlockSize = value && value >= 1 ? Math.floor(value) : 100;
+        this.resetServerSide();
+    }
+    public get isServerSideGroup(): ((data: any) => boolean) | undefined { return this._isServerSideGroup; }
+    public set isServerSideGroup(value: ((data: any) => boolean) | undefined) {
+        // Read when rows arrive: a new closure on every framework render must not drop the cache.
+        this._isServerSideGroup = value;
+    }
+    public get getServerSideGroupKey(): ((data: any) => string) | undefined { return this._getServerSideGroupKey; }
+    public set getServerSideGroupKey(value: ((data: any) => string) | undefined) {
+        // Read when rows arrive: a new closure on every framework render must not drop the cache.
+        this._getServerSideGroupKey = value;
+    }
+
+    /** Drops every cached block and loads the visible rows again. */
+    public refreshServerSide(): void {
+        this.serverStore?.reset();
+        this.updateTable();
+        this.rerender();
+        this.updateVirtualization();
+    }
+
+    private get isServerSide(): boolean {
+        return this._rowModelType === "serverSide" && Boolean(this._serverSideDatasource);
+    }
+
+    private get isServerTree(): boolean {
+        return this.isServerSide && this._treeData;
+    }
+
+    private resetServerSide(): void {
+        const wasServerSide = Boolean(this.serverStore);
+        this.serverStore = undefined;
+        if (wasServerSide && !this.isServerSide) this.gridData = [...this._data];
+        this.updateTable();
+        this.updateVirtualization();
+        this.rerender();
+    }
+
+    /** Reads the flat server rows, starting over when the query the server answers has changed. */
+    private syncServerRows(): ServerSideStore<any> {
+        if (this._treeData && (!this._isServerSideGroup || !this._getServerSideGroupKey)) {
+            throw new TypeError("isServerSideGroup and getServerSideGroupKey are required for server-side tree data");
+        }
+        const pivotMode = this.isPivotActive;
+        const pick = (ids: string[] | undefined, flagged: (column: any) => unknown) =>
+            !pivotMode ? [] : ids ?? this.aggregatedColumns.filter(flagged).flatMap((column) => resolveColumnId(column) ?? []);
+        const filtering = this.isFilteringEnabled;
+        const query = {
+            sortModel: this.sorting,
+            filterModel: filtering ? this.columnFilters : {},
+            globalFilter: filtering ? this.globalFilter : "",
+            rowGroupCols: pivotMode ? this.grouping : [],
+            pivotCols: pick(this._pivotConfig.pivotKeys, (column) => column.pivot && column.enablePivot !== false),
+            valueCols: pick(this._pivotConfig.valueCols, (column) => column.aggFunc),
+            pivotMode,
+        };
+        const key = JSON.stringify(query);
+        if (!this.serverStore) {
+            this.serverStore = new ServerSideStore({
+                datasource: this._serverSideDatasource!,
+                blockSize: this._cacheBlockSize,
+                query: () => JSON.parse(this.serverQuery),
+                onChange: () => this.queueServerRows(),
+                // Passed even before `treeData` is set: createGrid and the adapters set it last.
+                isGroup: (row) => Boolean(this._isServerSideGroup?.(row)),
+                getGroupKey: (row) => this._getServerSideGroupKey?.(row) ?? "",
+            });
+        } else if (key !== this.serverQuery) {
+            this.serverStore.reset();
+            this.pagination = { ...this.pagination, pageIndex: 0 };
+        }
+        this.serverQuery = key;
+        this.gridData = this.serverStore.rows();
+        // Without pages, only virtualization keeps the grid from asking for every row at once.
+        if (!this.isPaginationEnabled && !this._virtualizationConfig.enabled) {
+            this._virtualizationConfig = { ...this._virtualizationConfig, enabled: true };
+            this.virtualizer.updateConfig(this._virtualizationConfig);
+        }
+        return this.serverStore;
+    }
+
+    /** Requests the blocks behind the rows on screen. */
+    private loadServerRows(): void {
+        if (!this.isServerSide || !this.serverStore) return;
+        const pageStart = this.isPaginationEnabled ? this.pagination.pageIndex * this.pagination.pageSize : 0;
+        const measured = this._virtualizationConfig.enabled && this.virtualRevision > 0;
+        const { start, end } = this.virtualState.visibleRange;
+        const first = measured ? start : 0;
+        const last = measured ? Math.max(start, end - 1)
+            : this.isPaginationEnabled ? this.pagination.pageSize - 1 : 0;
+        // A body without a bounded height measures every row as visible; never ask for all of them at once.
+        this.serverStore.load(pageStart + first, pageStart + Math.min(last, first + Math.max(200, this._cacheBlockSize)));
+    }
+
+    /** Responses are applied after the current stack, so a synchronous datasource cannot reenter a render. */
+    private queueServerRows(): void {
+        if (this.serverRowsQueued) return;
+        this.serverRowsQueued = true;
+        const apply = () => {
+            // WSX drops a rerender asked for while one is in flight, so wait for it to finish.
+            if ((this as unknown as { _isRendering?: boolean })._isRendering) {
+                requestAnimationFrame(apply);
+                return;
+            }
+            this.serverRowsQueued = false;
+            if (!this.isServerSide) return;
+            const previous = this.gridData;
+            const fields = this.table?.getAllLeafColumns().length;
+            this.updateTable();
+            // Same row count and columns: swap the rows only, which keeps a scroll in progress.
+            const rowsOnly = this._virtualizationConfig.enabled && this.virtualRevision > 0 &&
+                !this.isPaginationEnabled && !this._statusBar &&
+                previous.length === this.gridData.length && previous.length > 1 &&
+                fields === this.table?.getAllLeafColumns().length;
+            if (rowsOnly) this.renderRowWindow();
+            else this.rerender();
+            this.updateVirtualization();
+        };
+        queueMicrotask(apply);
+    }
+
+    private toggleServerGroup(row: import("@tanstack/table-core").Row<any>): void {
+        this.serverStore!.toggle(row.original);
+        this.updateTable();
+        this.updateVirtualization();
+        this.rerender();
+    }
 
     public get treeData(): boolean { return this._treeData; }
     public set treeData(value: boolean) {
@@ -259,6 +421,7 @@ export class Grid extends LightComponent {
     private isMasterRow(row: import("@tanstack/table-core").Row<any>): boolean {
         return (
             this.isMasterDetailEnabled &&
+            !isServerSidePlaceholder(row.original) &&
             !row.getIsGrouped() &&
             !this.treeModel?.getNodeInfo(row.original)?.synthetic &&
             !this.isFullWidthRowByTableRow(row) &&
@@ -526,6 +689,8 @@ export class Grid extends LightComponent {
     set data(value: any[]) {
         if (Array.isArray(value) && value !== this._data) {
             this._data = value;
+            // The server owns the rows; a fresh `data={[]}` from a framework must not reset the view.
+            if (this.isServerSide) return;
             this.dataVersion += 1;
             this.gridData = [...value];
             this.updateTable();
@@ -724,6 +889,15 @@ export class Grid extends LightComponent {
         const columnIndex = columns.findIndex((column) => column.id === currentCell.columnId);
         if (rowIndex < 0 || columnIndex < 0) return;
 
+        if (this.isServerTree && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
+            const row = rows[rowIndex];
+            const info = this.serverStore!.info(row.original);
+            if (info?.group && info.expanded === (event.key === "ArrowLeft")) {
+                event.preventDefault();
+                this.toggleServerGroup(row);
+                return;
+            }
+        }
         if (this.treeModel && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
             const row = rows[rowIndex];
             if (row.getCanExpand() && event.key === "ArrowRight" && !row.getIsExpanded()) {
@@ -1096,7 +1270,7 @@ export class Grid extends LightComponent {
                 const columnDef = findColumnDefById(this._columns, column.id);
                 if (!isColumnEditable(columnDef, true)) return;
                 const original = nextData[row.index];
-                if (!original || typeof original !== "object") return;
+                if (!original || typeof original !== "object" || isServerSidePlaceholder(original)) return;
                 const processValue = this._clipboardConfig.processCellFromClipboard;
                 const processed = processValue ? processValue({
                     value: textValue,
@@ -1115,13 +1289,15 @@ export class Grid extends LightComponent {
                 }
                 target[path[path.length - 1]] = processed;
                 nextData[row.index] = updated;
+                this.serverStore?.replaceRow(row.index, updated);
                 this._editingConfig.onEditSave?.(row.id, column.id, processed);
                 changed = true;
             });
         });
 
         if (changed) {
-            this._data = nextData;
+            // Server rows live in the store; `data` stays what the caller passed.
+            if (!this.isServerSide) this._data = nextData;
             this.gridData = nextData;
             this.updateTable();
         }
@@ -1489,7 +1665,7 @@ export class Grid extends LightComponent {
         const filteredModel = this.table.getFilteredRowModel();
         const leafRows = this.treeModel
             ? filteredModel.flatRows.filter((row) => row.subRows.length === 0)
-            : filteredModel.rows;
+            : filteredModel.rows.filter((row) => !isServerSidePlaceholder(row.original));
 
         const rowCount = () => {
             const server = this.isServerPaginationMode;
@@ -1880,6 +2056,7 @@ export class Grid extends LightComponent {
     private get isServerPaginationMode(): boolean {
         return (
             this.isPaginationEnabled &&
+            !this.isServerSide &&
             this._paginationConfig?.mode === "server"
         );
     }
@@ -1909,25 +2086,30 @@ export class Grid extends LightComponent {
     }
 
     private renderTreeCell(row: import("@tanstack/table-core").Row<any>, value: unknown) {
-        const info = this.treeModel?.getNodeInfo(row.original);
+        const server = this.isServerTree ? this.serverStore!.info(row.original) : undefined;
+        const node = this.treeModel?.getNodeInfo(row.original);
+        const info = server ?? node;
         if (!info) return value;
-        const label = info.synthetic ? info.label : value;
+        const label = node?.synthetic ? node.label : value;
+        const canExpand = server ? server.group : row.getCanExpand();
+        const expanded = server ? server.expanded : row.getIsExpanded();
         return (
             <div className="grid-tree-cell" style={`padding-left: ${info.depth * 20}px`}>
-                {row.getCanExpand() ? (
+                {canExpand ? (
                     <button
                         type="button"
                         className="grid-tree-toggle"
-                        aria-label={`${row.getIsExpanded() ? "Collapse" : "Expand"} ${info.label}`}
-                        aria-expanded={row.getIsExpanded() ? "true" : "false"}
+                        aria-label={`${expanded ? "Collapse" : "Expand"} ${info.label}`}
+                        aria-expanded={expanded ? "true" : "false"}
                         onClick={(event: MouseEvent) => {
                             event.stopPropagation();
+                            if (server) return this.toggleServerGroup(row);
                             row.toggleExpanded();
                             this.updateVirtualization();
                             this.rerender();
                         }}
                     >
-                        {row.getIsExpanded() ? "▼" : "▶"}
+                        {expanded ? "▼" : "▶"}
                     </button>
                 ) : <span className="grid-tree-spacer" />}
                 <span>{label as any}</span>
@@ -2044,7 +2226,7 @@ export class Grid extends LightComponent {
 
     public selectRowRange(anchorId: string, targetId: string) {
         if (!this.table) return;
-        const rows = this.table.getRowModel().rows ?? [];
+        const rows = this.table.getRowModel().rows.filter((row) => !isServerSidePlaceholder(row.original));
         this.rowSelection = buildRangeSelection(rows, anchorId, targetId, this.rowSelection);
         this.accessibilityAnnouncement = "Rows selected";
         this.lastSelectedRowId = targetId;
@@ -2054,7 +2236,7 @@ export class Grid extends LightComponent {
 
     public selectAll() {
         if (!this.table) return;
-        const rows = this.table.getRowModel().rows ?? [];
+        const rows = this.table.getRowModel().rows.filter((row) => !isServerSidePlaceholder(row.original));
         this.rowSelection = buildSelectAllSelection(rows);
         this.accessibilityAnnouncement = "All rows selected";
         this.notifySelectionChange();
@@ -2085,7 +2267,7 @@ export class Grid extends LightComponent {
         const rows = options.exportMode === 'selected' ? coreRows.filter(row => this.rowSelection[row.id])
             : options.exportMode === 'visible' ? this.table?.getRowModel().rows || []
             : coreRows;
-        const data = rows.map(row => Object.fromEntries(columns.map(col => [col.id, row.getValue(col.id)])));
+        const data = rows.filter(row => !isServerSidePlaceholder(row.original)).map(row => Object.fromEntries(columns.map(col => [col.id, row.getValue(col.id)])));
         await exportExcel(data, columns, options);
     }
 
@@ -2114,7 +2296,7 @@ export class Grid extends LightComponent {
         }
 
         // Convert to data format
-        const data = rows.map(row => {
+        const data = rows.filter(row => !isServerSidePlaceholder(row.original)).map(row => {
             const rowData: Record<string, any> = {};
             for (const col of columnDefs) {
                 rowData[col.id] = row.getValue(col.id);
@@ -2183,6 +2365,7 @@ export class Grid extends LightComponent {
                 layout?.offsets,
             );
             this.commitVirtualState();
+            this.loadServerRows();
         });
     };
 
@@ -2243,7 +2426,9 @@ export class Grid extends LightComponent {
                         operator: this.multiFilterOperators.get(column.id),
                         onOperatorChange: (operator) => this.multiFilterOperators.set(column.id, operator),
                         columnValues: () =>
-                            this.table?.getCoreRowModel().flatRows.map((row) => row.getValue(column.id)) ?? [],
+                            this.table?.getCoreRowModel().flatRows
+                                .filter((row) => !isServerSidePlaceholder(row.original))
+                                .map((row) => row.getValue(column.id)) ?? [],
                         onChange: (value) => this.setColumnFilter(column.id, value),
                         i18n: this.i18nManager,
                     }),
@@ -2409,6 +2594,7 @@ export class Grid extends LightComponent {
                 layout?.offsets,
             );
             this.commitVirtualState();
+            this.loadServerRows();
         }
     }
 
@@ -2445,12 +2631,15 @@ export class Grid extends LightComponent {
             isSelectionEnabled &&
             this._selectionConfig?.enableCheckbox !== false &&
             this._selectionConfig?.mode !== "single";
-        const pivot = this.isPivotActive
+        const server = this.isServerSide ? this.syncServerRows() : undefined;
+        const serverPivot = Boolean(server) && this.isPivotActive;
+        const pivot = !server && this.isPivotActive
             ? pivotData(this.gridData, this.aggregatedColumns, this.grouping, this._pivotConfig)
             : undefined;
         this.pivotSources = pivot?.sources;
         // Pivot output is already one flat row per group.
-        const isGroupingEnabled = !pivot && (this._groupingConfigIsSet ? this._groupingConfig?.enabled !== false : false);
+        // Grouping only the loaded blocks would be wrong, so a server-side grid does none.
+        const isGroupingEnabled = !pivot && !server && (this._groupingConfigIsSet ? this._groupingConfig?.enabled !== false : false);
         const isPinningEnabled = this.isPinningEnabled;
         const hasPinnedColumns =
             (this.columnPinning.left?.length ?? 0) > 0 ||
@@ -2459,10 +2648,30 @@ export class Grid extends LightComponent {
 
         // Add selection column if enabled
         let tableColumns = pivot?.columns ?? this.aggregatedColumns;
+        if (server && serverPivot) {
+            tableColumns = [
+                ...this.grouping.flatMap((id) => findColumnDefById(this._columns, id) ?? []),
+                ...(server.pivotResultFields ?? []).map((field): ColumnDef<any, any> => ({
+                    id: field,
+                    header: field,
+                    accessorFn: (row) => row[field],
+                })),
+            ];
+        }
         const treeGroupColumnId = this._treeData && this._autoGroupColumnDef
             ? (this._autoGroupColumnDef.id ?? "__tree")
             : undefined;
-        if (this._treeData) {
+        if (server) {
+            this.treeModel = undefined;
+            if (treeGroupColumnId) {
+                const groupColumn: ColumnDef<any, any> = {
+                    ...this._autoGroupColumnDef,
+                    id: treeGroupColumnId,
+                    accessorFn: (row) => server.info(row)?.label,
+                };
+                tableColumns = [groupColumn, ...tableColumns.filter((column) => column.id !== treeGroupColumnId)];
+            }
+        } else if (this._treeData) {
             if (!this._getDataPath) {
                 throw new TypeError("getDataPath is required when treeData is enabled");
             }
@@ -2538,7 +2747,8 @@ export class Grid extends LightComponent {
         );
 
         this.table = createTable({
-            data: pivot?.rows ?? this.treeModel?.rows ?? this.gridData,
+            // The store's own array: state arrays are proxies, and rows are looked up by identity.
+            data: server?.rows() ?? pivot?.rows ?? this.treeModel?.rows ?? this.gridData,
             columns: columnsWithGrouping,
             getCoreRowModel: getCoreRowModel(),
             getSortedRowModel: getSortedRowModel(),
@@ -2557,6 +2767,7 @@ export class Grid extends LightComponent {
             ...(isPaginationEnabled && !isServerPagination && {
                 getPaginationRowModel: getPaginationRowModel(),
             }),
+            ...(server && { manualSorting: true, manualFiltering: true }),
             ...(isServerPagination && {
                 manualPagination: true,
                 ...(serverPageCount !== undefined && { pageCount: serverPageCount }),
@@ -2587,7 +2798,7 @@ export class Grid extends LightComponent {
                         ...(treeGroupColumnId && !this.columnOrder.includes(treeGroupColumnId) ? [treeGroupColumnId] : []),
                         ...(hasSelectionCheckbox && !this.columnOrder.includes("selection") ? ["selection"] : []),
                         // Generated columns keep their pivot order.
-                        ...(pivot ? [] : this.columnOrder),
+                        ...(pivot || serverPivot ? [] : this.columnOrder),
                     ],
                 sorting: this.sorting,
                 ...(isFilteringEnabled && {
@@ -2658,7 +2869,7 @@ export class Grid extends LightComponent {
                 },
             }),
             ...(isSelectionEnabled && {
-                enableRowSelection: true,
+                enableRowSelection: (row) => !isServerSidePlaceholder(row.original),
                 enableMultiRowSelection: this._selectionConfig?.mode === 'multiple',
                 onRowSelectionChange: (updater: any) => {
                     const newSelection = typeof updater === "function" ? updater(this.rowSelection) : updater;
@@ -2736,7 +2947,9 @@ export class Grid extends LightComponent {
                     this.updateVirtualization();
                 },
             }),
-            getRowId: this.treeModel
+            getRowId: server
+                ? (row) => server.info(row)!.id
+                : this.treeModel
                 ? this.treeModel.getRowId
                 : pivot
                   ? (_row, index) => pivot.rowIds[index]
@@ -2744,6 +2957,7 @@ export class Grid extends LightComponent {
             onStateChange: () => {},
             renderFallbackValue: null,
         });
+        this.loadServerRows();
     }
 
     /**
@@ -2785,7 +2999,7 @@ export class Grid extends LightComponent {
      * 处理行拖拽结束
      */
     private handleRowDragEnd(activeId: string, overId: string) {
-        if (activeId !== overId) {
+        if (activeId !== overId && !this.isServerSide) {
             const oldIndex = this.gridData.findIndex(
                 (row) => (row.userId || String(Math.random())) === activeId,
             );
@@ -2849,6 +3063,26 @@ export class Grid extends LightComponent {
                 const rangeRowIndex = rowIndexes.get(row.id) ?? -1;
                 const isDraggingRow = this.draggingRowId === row.id;
                 const isDragOverRow = this.dragOverRowId === row.id;
+
+                if (this.isServerSide && isServerSidePlaceholder(row.original)) {
+                    const failed = this.serverStore!.info(row.original)?.failed;
+                    return (
+                        <div
+                            key={row.id}
+                            className={`grid-row grid-row-full-width ${failed ? "grid-row-server-failed" : "grid-row-server-loading"}`}
+                            role="row"
+                            aria-rowindex={(itemIndexes.get(row.id) ?? rowIndex) + headerGroups.length + 1}
+                            aria-busy={failed ? undefined : "true"}
+                            data-row-id={row.id}
+                        >
+                            <div className="grid-cell grid-cell-full-width" role="gridcell">
+                                {failed
+                                    ? this.i18nManager.t("grid.loadFailed", undefined, "Failed to load rows")
+                                    : this.i18nManager.t("grid.loading", undefined, "Loading...")}
+                            </div>
+                        </div>
+                    );
+                }
 
                 if (this.isFullWidthRowByTableRow(row)) {
                     const fullWidthContent = renderComponent(
@@ -2985,8 +3219,8 @@ export class Grid extends LightComponent {
                             );
                         }
 
-                        if (this.treeModel && cell.column.id === toggleColumnId) {
-                            const info = this.treeModel.getNodeInfo(row.original);
+                        if ((this.treeModel || this.isServerTree) && cell.column.id === toggleColumnId) {
+                            const info = this.treeModel?.getNodeInfo(row.original);
                             rendered = this.renderTreeCell(row, info?.synthetic ? info.label : rendered);
                         }
 
@@ -3967,9 +4201,11 @@ export class Grid extends LightComponent {
                 }
                 target[path[path.length - 1]] = coercedValue;
                 nextData[index] = updated;
+                this.serverStore?.replaceRow(row.index, updated);
                 if (this.expandedDetails.delete(original)) this.expandedDetails.add(updated);
                 this.detailNodes.delete(original);
-                this._data = nextData;
+                // Server rows live in the store; `data` stays what the caller passed.
+                if (!this.isServerSide) this._data = nextData;
                 this.gridData = nextData;
             }
         }

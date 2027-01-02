@@ -25,6 +25,7 @@ import type { GridChartThemeOverrides, GridElement } from "../types/range-chart"
 import type { KeyboardNavigationMode } from "./keyboard-navigation";
 import type { GridStatePersistence } from "../types/grid-state";
 import type { GridMasterDetailOptions } from "../types/master-detail";
+import type { IServerSideDatasource, RowModelType } from "../types/server-side";
 import type { TreeDataPath } from "./tree-data";
 import type { GetContextMenuItems, GetMainMenuItems } from "../types/menu";
 import type { SideBarDef, StatusBarDef } from "../types/tool-panels";
@@ -136,6 +137,15 @@ export interface CreateGridOptions<TData extends { userId?: string }> extends Gr
    * 初始主题名称（RFC-0011）
    */
   theme?: string;
+  /** Where rows come from (RFC-0031); `serverSide` needs `serverSideDatasource`. */
+  rowModelType?: RowModelType;
+  serverSideDatasource?: IServerSideDatasource<TData>;
+  /** Rows per server request (default: 100). */
+  cacheBlockSize?: number;
+  /** Server-side tree data: whether a row has children to load. */
+  isServerSideGroup?: (data: TData) => boolean;
+  /** Server-side tree data: the row's segment of `groupKeys`. */
+  getServerSideGroupKey?: (data: TData) => string;
   /**
    * 容器元素（可选，如果不提供则返回元素本身）
    */
@@ -248,6 +258,10 @@ export function createGrid<TData extends { userId?: string }>(
     gridElement.pivotConfig = options.pivot;
   }
 
+  // The row model goes first, so the first table is already the server-side one.
+  for (const key of ["isServerSideGroup", "getServerSideGroupKey", "cacheBlockSize", "serverSideDatasource", "rowModelType"] as const) {
+    if (options[key] !== undefined) gridElement[key] = options[key];
+  }
   if (options.getDataPath !== undefined) {
     gridElement.getDataPath = options.getDataPath;
   }

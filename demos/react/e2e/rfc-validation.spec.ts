@@ -717,6 +717,29 @@ test.describe("RFC validation demos (browser)", () => {
         expect(csv).toBe("Last name,complicated · Visits,single · Visits\nChen,5,7\nDiaz,,6");
     });
 
+    test("RFC-0031 loads server blocks on scroll and sorts on the server", async ({ page }) => {
+        await page.goto("/?rfc=0031");
+        const grid = page.locator("wsx-ac-grid");
+        const rows = grid.locator(".grid-body .grid-row");
+        const ages = grid.locator('.grid-body .grid-cell[data-column-id="age"]');
+        await expect(ages.first()).toBeVisible({ timeout: 30_000 });
+        await domQuiet(page);
+        await expect(grid.locator('[role="grid"]')).toHaveAttribute("aria-rowcount", "1001");
+        // Only a window of the 1000 rows is in the DOM.
+        expect(await rows.count()).toBeLessThan(100);
+
+        await grid.locator(".grid-body").evaluate((body) => { body.scrollTop = body.scrollHeight; });
+        await expect(grid.locator('.grid-body .grid-row[aria-rowindex="1001"] .grid-cell[data-column-id="age"]')).toHaveText(/\d+/);
+
+        await grid.locator('.grid-header-cell[data-column-id="age"]').click();
+        await expect(grid.locator('.grid-header-cell[data-column-id="age"]')).toHaveAttribute("aria-sort", /ascending|descending/);
+        await domQuiet(page, 500);
+        const values = (await ages.allTextContents()).map(Number);
+        expect(values.length).toBeGreaterThan(5);
+        const descending = await grid.locator('.grid-header-cell[data-column-id="age"]').getAttribute("aria-sort") === "descending";
+        expect(values).toEqual([...values].sort((a, b) => (descending ? b - a : a - b)));
+    });
+
     test("RFC-0029 creates a bar chart from selected grid data", async ({ page }) => {
         await page.goto("/?rfc=0029");
         const grid = page.locator("wsx-ac-grid");
