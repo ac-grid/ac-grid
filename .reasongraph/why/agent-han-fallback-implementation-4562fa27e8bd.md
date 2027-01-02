@@ -3,18 +3,12 @@
 <!-- reasongraph:v1 generated 2027-01-02 — review before sharing; edit freely, edits are preserved -->
 
 ## Intent
-Preserve the Multi filter OR choice when its menu is reopened, with regression coverage.
+Paint cell editing transitions that happen while the grid is still rendering (RFC-0060, DEV-423).
 
 ## Decisions
 
-### Store Multi filter state on the Grid by column ID
-Status: discussed
-Touches: `filter-functions.ts`
+### Reuse replayRenderIfBusy in the three editing paths
+Status: approved
+Touches: `Grid.wsx`, `editing.test.ts`
 
-The agent determined that Column objects are recreated each time the menu opens, so object-keyed WeakMap state would not survive reopening. The state was stored on the Grid instance and keyed by column ID.
-
-### Keep generated docs table-of-contents changes out of the commit
-Status: discussed
-Touches: `apps/site/.wsx-press/docs-toc.json`
-
-The agent treated the file change as generated build output and left it uncommitted to avoid including unrelated artifacts.
+WSX drops a rerender requested during a render. `startEdit`, `cancelEdit` and the validation failure branch of `saveEdit` now ask for it again. A broader change to `scheduleRerender` was left out because it could loop if rendering writes state.
