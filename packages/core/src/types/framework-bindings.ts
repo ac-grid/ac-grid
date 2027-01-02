@@ -13,9 +13,10 @@ import type { GridGroupingConfig } from "./grouping";
 import type { GridI18nConfig } from "./i18n";
 import type { GridStatePersistence } from "./grid-state";
 import type { KeyboardNavigationMode } from "../utils/keyboard-navigation";
+import type { GridMasterDetailOptions } from "./master-detail";
 import type { TreeDataPath } from "../utils/tree-data";
 
-export interface GridConfiguration<TData = unknown> {
+export interface GridConfiguration<TData = unknown> extends GridMasterDetailOptions<TData> {
   sortingConfig?: {
     enabled?: boolean;
     multiColumn?: boolean;
