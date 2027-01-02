@@ -10,14 +10,16 @@ export function AcGrid<TData>({
   data,
   columns,
   gridProps,
+  getContextMenuItems,
+  getMainMenuItems,
 }: AcGridProps<TData>) {
   const ref = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    syncGridProperties(element, { data, columns, gridProps });
-  }, [data, columns, gridProps]);
+    syncGridProperties(element, { data, columns, gridProps, getContextMenuItems, getMainMenuItems });
+  }, [data, columns, gridProps, getContextMenuItems, getMainMenuItems]);
 
   return createElement("wsx-ac-grid", { ref: ref as Ref<HTMLElement> });
 }

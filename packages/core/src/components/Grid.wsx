@@ -15,6 +15,9 @@ import {
     type RowSelectionState,
     type ColumnPinningState,
     type ExpandedState,
+    type VisibilityState,
+    type Column,
+    type Row,
 } from "@tanstack/table-core";
 import { type ColumnDef } from "../types/column";
 import {
@@ -43,6 +46,8 @@ import {
 } from "../utils/pagination";
 import type { GridSelectionConfig } from "../types/selection";
 import type { GridClipboardConfig } from "../types/clipboard";
+import type { GetContextMenuItems, GetMainMenuItems, GridApi, MenuActionParams, MenuItem } from "../types/menu";
+import { openGridMenu, type MenuEntry, type MenuNode } from "./GridMenu";
 import type { CellRange, GridRangeSelectionConfig } from "../types/range-selection";
 import type { RangeChartData } from "../types/range-chart";
 import type { GridPinningConfig } from "../types/pinning";
@@ -260,6 +265,8 @@ export class Grid extends LightComponent {
     get ariaDescription(): string | undefined { return this._ariaDescription || undefined; }
     set ariaDescription(value: string | undefined) { this._ariaDescription = value?.trim() || ""; }
     @state private columnOrder: string[] = [];
+    /** RFC-0026: instance-local, not part of GridState. */
+    @state private columnVisibility: VisibilityState = {};
     @state private gridData: any[] = [];
     @state private sorting: SortingState = [];
     @state private columnFilters: Record<string, FilterCondition | string> = {};
@@ -348,6 +355,11 @@ export class Grid extends LightComponent {
                 this.columnPinning = applyColumnDefPins(value, this.columnPinning);
             }
             this.updateTable();
+            // Replacement columns must not all stay hidden by earlier chooser choices.
+            if (this.table && this.visibleDataColumnCount() === 0) {
+                this.columnVisibility = {};
+                this.updateTable();
+            }
         }
     }
     @state private _columns: ColumnDef<any, any>[] = [];
@@ -791,7 +803,7 @@ export class Grid extends LightComponent {
         return row ? [row] : [];
     }
 
-    private createClipboardText(): string {
+    private createClipboardText(withHeaders = false): string {
         const rows = this.getClipboardRows();
         const active = this.activeClipboardCell;
         const selected = rows.length > 0 && rows.some((row) => this.rowSelection[row.id]);
@@ -799,7 +811,10 @@ export class Grid extends LightComponent {
         const includedColumns = selected || !active
             ? columns
             : columns.filter((column) => column.id === active.columnId);
-        return serializeTsv(rows.map((row) => includedColumns.map((column) => {
+        const header = withHeaders
+            ? [includedColumns.map((column) => this.columnLabel(column))]
+            : [];
+        return serializeTsv([...header, ...rows.map((row) => includedColumns.map((column) => {
             const value = row.getValue(column.id);
             return this._clipboardConfig.processCellForClipboard?.({
                 value,
@@ -807,7 +822,7 @@ export class Grid extends LightComponent {
                 rowIndex: row.index,
                 columnId: column.id,
             }) ?? value;
-        })));
+        }))]);
     }
 
     private writeClipboard(text: string, event?: ClipboardEvent) {
@@ -908,6 +923,198 @@ export class Grid extends LightComponent {
             this.gridData = nextData;
             this.updateTable();
         }
+    }
+
+    // Context and column menus (RFC-0026)
+    public getContextMenuItems?: GetContextMenuItems<any>;
+    public getMainMenuItems?: GetMainMenuItems<any>;
+    private closeMenu?: (restoreFocus?: boolean) => void;
+
+    private columnLabel(column: Column<any, unknown>): string {
+        const def = column.columnDef as { ariaLabel?: string; header?: unknown };
+        return def.ariaLabel || (typeof def.header === "string" ? def.header : column.id);
+    }
+
+    private visibleDataColumnCount(): number {
+        return (this.table?.getVisibleLeafColumns() ?? []).filter((column) => column.id !== "selection").length;
+    }
+
+    private handleContextMenu = (event: Event): void => {
+        const target = event.target as Element;
+        // Text fields keep the browser menu; the selection checkbox does not need it.
+        if (target.closest("input:not([type=checkbox]),textarea,select,[contenteditable=true]")) return;
+        const cell = target.closest<HTMLElement>(".grid-body [data-row-id]");
+        if (!cell) return;
+        const { clientX, clientY } = event as MouseEvent;
+        this.openCellMenu(cell, clientX, clientY, event as MouseEvent);
+    };
+
+    private handleMenuKeyDown = (event: KeyboardEvent): void => {
+        if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+        const target = event.target as Element;
+        if (target.closest("input,textarea,select,[contenteditable=true]")) return;
+        const header = target.closest<HTMLElement>('[role="columnheader"][data-column-id]');
+        const cell = target.closest<HTMLElement>(".grid-body [data-row-id]");
+        const opened = header
+            ? this.openColumnMenu(header.dataset.columnId!, header, event)
+            : cell
+              ? this.openCellMenu(cell, cell.getBoundingClientRect().left, cell.getBoundingClientRect().bottom, event)
+              : false;
+        if (opened) event.preventDefault();
+    };
+
+    private openCellMenu(element: HTMLElement, x: number, y: number, event: MouseEvent | KeyboardEvent): boolean {
+        const { rowId, columnId } = element.dataset;
+        const row = this.table?.getRowModel().rows.find((candidate) => candidate.id === rowId);
+        if (!row) return false;
+        const column = columnId && columnId !== "selection" ? this.table!.getColumn(columnId) : undefined;
+        const params: MenuActionParams<any> = {
+            api: this as unknown as GridApi<any>,
+            data: row.original,
+            rowIndex: row.index,
+            column,
+            value: column ? row.getValue(column.id) : undefined,
+            event,
+        };
+        const pinning = column && this.isPinningEnabled ? ["pinLeft", "pinRight", "unpin"] as const : [];
+        const items = this.getContextMenuItems?.(params)
+            ?? ["copy", "copyWithHeaders", "exportCsv", "separator", ...pinning] as MenuItem<any>[];
+        const opened = this.showMenu(this.resolveMenuItems(items, params, row), x, y,
+            this.i18nManager.t("grid.menu.context", undefined, "Row menu"),
+            () => {
+                if (columnId) this.focusCellElement(rowId!, columnId);
+            });
+        if (opened) event.preventDefault();
+        return opened;
+    }
+
+    private openColumnMenu(columnId: string, trigger: HTMLElement, event: MouseEvent | KeyboardEvent): boolean {
+        const column = columnId === "selection" ? undefined : this.table?.getColumn(columnId);
+        if (!column) return false;
+        const params: MenuActionParams<any> = { api: this as unknown as GridApi<any>, column, event };
+        const items = this.getMainMenuItems?.(params)
+            ?? ["sortAscending", "sortDescending", "clearSort", "separator", "autoSize", "chooseColumns"] as MenuItem<any>[];
+        const fromButton = trigger.closest(".column-menu-button") !== null
+            || (event.target as Element).closest(".column-menu-button") !== null;
+        const rect = trigger.getBoundingClientRect();
+        return this.showMenu(this.resolveMenuItems(items, params), rect.left, rect.bottom,
+            this.i18nManager.t("grid.menu.column", undefined, "Column menu"),
+            () => {
+                const header = Array.from(this.querySelectorAll<HTMLElement>('[role="columnheader"]'))
+                    .find((element) => element.dataset.columnId === columnId)
+                    // The trigger column was hidden through the chooser.
+                    ?? this.querySelector<HTMLElement>('[role="columnheader"]:has(.column-menu-button)');
+                (fromButton ? header?.querySelector<HTMLElement>(".column-menu-button") : header)?.focus();
+            });
+    }
+
+    private showMenu(nodes: MenuNode[], x: number, y: number, label: string, focusTrigger: () => void): boolean {
+        this.closeMenu?.(false);
+        if (nodes.length === 0) return false;
+        this.closeMenu = openGridMenu(nodes, {
+            x,
+            y,
+            label,
+            dir: this.i18nManager.getDirection(),
+            onClose: (restoreFocus) => {
+                this.closeMenu = undefined;
+                if (!restoreFocus) return;
+                focusTrigger();
+                // An action may rerender the grid and replace the trigger; focus the new node.
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    if (!this.closeMenu && document.activeElement === document.body) focusTrigger();
+                }));
+            },
+        });
+        return true;
+    }
+
+    private resolveMenuItems(items: MenuItem<any>[], params: MenuActionParams<any>, row?: Row<any>): MenuNode[] {
+        const nodes: MenuNode[] = [];
+        for (const item of items) {
+            if (item === "separator") {
+                if (nodes.length && nodes[nodes.length - 1] !== "separator") nodes.push("separator");
+                continue;
+            }
+            if (typeof item === "string") {
+                const entry = this.builtInMenuEntry(item, params, row);
+                if (entry) nodes.push(entry);
+                continue;
+            }
+            nodes.push({
+                id: item.id,
+                label: item.label,
+                disabled: item.disabled,
+                checked: item.checked,
+                action: () => item.action?.(params),
+                children: item.children && this.resolveMenuItems(item.children, params, row),
+            });
+        }
+        if (nodes[nodes.length - 1] === "separator") nodes.pop();
+        return nodes;
+    }
+
+    private builtInMenuEntry(id: string, params: MenuActionParams<any>, row?: Row<any>): MenuEntry | null {
+        const column = params.column;
+        const entry = (key: string, fallback: string, action?: () => void): MenuEntry => ({
+            id,
+            label: this.i18nManager.t(`grid.menu.${key}`, undefined, fallback),
+            action,
+        });
+        if (id === "exportCsv") return entry(id, "Export CSV", () => this.exportToCSV());
+        if (id === "chooseColumns") {
+            return { ...entry(id, "Choose columns"), children: () => this.columnChooserEntries() };
+        }
+        if (!column) return null;
+        switch (id) {
+            case "copy":
+            case "copyWithHeaders":
+                if (!row || !this.isClipboardEnabled()) return null;
+                return entry(id, id === "copy" ? "Copy" : "Copy with headers", () => {
+                    this.activeClipboardCell = { rowId: row.id, columnId: column.id };
+                    this.writeClipboard(this.createClipboardText(id === "copyWithHeaders"));
+                });
+            case "pinLeft":
+            case "pinRight": {
+                const side = id === "pinLeft" ? "left" : "right";
+                if (!this.isPinningEnabled || column.getIsPinned() === side) return null;
+                return entry(id, side === "left" ? "Pin left" : "Pin right", () => this.pinColumn(column.id, side));
+            }
+            case "unpin":
+                if (!this.isPinningEnabled || !column.getIsPinned()) return null;
+                return entry(id, "Unpin", () => this.unpinColumn(column.id));
+            case "sortAscending":
+            case "sortDescending":
+                if (!column.getCanSort()) return null;
+                return entry(id, id === "sortAscending" ? "Sort ascending" : "Sort descending", () => {
+                    this.table?.getColumn(column.id)?.toggleSorting(id === "sortDescending");
+                });
+            case "clearSort":
+                if (!column.getCanSort() || !this.table?.getColumn(column.id)?.getIsSorted()) return null;
+                return entry(id, "Clear sort", () => this.table?.getColumn(column.id)?.clearSorting());
+            case "autoSize":
+                if ((column.columnDef as { enableResizing?: boolean }).enableResizing === false) return null;
+                return entry(id, "Auto-size this column", () => this.autoSizeColumn(column.id));
+            default:
+                return null;
+        }
+    }
+
+    private columnChooserEntries(): MenuEntry[] {
+        const visibleCount = this.visibleDataColumnCount();
+        return (this.table?.getAllLeafColumns() ?? [])
+            .filter((column) => column.id !== "selection")
+            .map((column) => {
+                const visible = column.getIsVisible();
+                return {
+                    id: column.id,
+                    label: this.columnLabel(column),
+                    checked: visible,
+                    disabled: visible && visibleCount === 1,
+                    keepOpen: true,
+                    action: () => this.table?.getColumn(column.id)?.toggleVisibility(!visible),
+                };
+            });
     }
 
     // Pinning config
@@ -1194,6 +1401,8 @@ export class Grid extends LightComponent {
         this.addEventListener("copy", this.handleClipboardCopy);
         this.addEventListener("paste", this.handleClipboardPaste);
         this.addEventListener("keydown", this.handleClipboardKeyDown);
+        this.addEventListener("contextmenu", this.handleContextMenu);
+        this.addEventListener("keydown", this.handleMenuKeyDown);
     }
 
     onDisconnected() {
@@ -1202,6 +1411,9 @@ export class Grid extends LightComponent {
         this.removeEventListener("copy", this.handleClipboardCopy);
         this.removeEventListener("paste", this.handleClipboardPaste);
         this.removeEventListener("keydown", this.handleClipboardKeyDown);
+        this.removeEventListener("contextmenu", this.handleContextMenu);
+        this.removeEventListener("keydown", this.handleMenuKeyDown);
+        this.closeMenu?.(false);
 
         // Cleanup header drag-drop listeners
         this.headerDragCleanup.forEach((cleanup) => cleanup());
@@ -1825,6 +2037,11 @@ export class Grid extends LightComponent {
                 columnSizingInfo: this.columnSizingInfo ?? DEFAULT_COLUMN_SIZING_INFO,
                 pagination: this.pagination,
                 rowSelection: this.rowSelection,
+                columnVisibility: this.columnVisibility,
+            },
+            onColumnVisibilityChange: (updater) => {
+                this.columnVisibility = typeof updater === "function" ? updater(this.columnVisibility) : updater;
+                this.updateTable();
             },
             enableColumnResizing: isResizingEnabled,
             ...(isResizingEnabled && {
@@ -2173,6 +2390,7 @@ export class Grid extends LightComponent {
                                             aria-description={(column.columnDef as any).ariaDescription}
                                             aria-sort={sortDirection === "asc" ? "ascending" : sortDirection === "desc" ? "descending" : "none"}
                                             data-column-id={column.id}
+                                            tabIndex={-1}
                                             data-pinned={column.getIsPinned() || undefined}
                                             data-can-sort={
                                                 canSort ? "true" : "false"
@@ -2254,7 +2472,7 @@ export class Grid extends LightComponent {
                                                     if (canSort) {
                                                         const handler = (event: MouseEvent) => {
                                                             const target = event.target as HTMLElement;
-                                                            if (target.closest(".drag-handle-button") || target.closest("wsx-ac-filter-icon")) return;
+                                                            if (target.closest(".drag-handle-button, .column-menu-button") || target.closest("wsx-ac-filter-icon")) return;
                                                             this.toggleColumnSort(columnId, event.shiftKey);
                                                         };
                                                         el.addEventListener("click", handler);
@@ -2300,6 +2518,20 @@ export class Grid extends LightComponent {
                                                             index={sortIndex}
                                                             i18n={this.i18nManager}
                                                         />
+                                                    )}
+                                                    {column.id !== "selection" && (
+                                                        <button
+                                                            className="column-menu-button"
+                                                            type="button"
+                                                            aria-haspopup="menu"
+                                                            aria-label={`${this.i18nManager.t("grid.menu.column", undefined, "Column menu")}: ${this.columnLabel(column)}`}
+                                                            onClick={(e: MouseEvent) => {
+                                                                e.stopPropagation();
+                                                                this.openColumnMenu(column.id, e.currentTarget as HTMLElement, e);
+                                                            }}
+                                                        >
+                                                            ⋮
+                                                        </button>
                                                     )}
                                                     <button
                                                         className="drag-handle-button"

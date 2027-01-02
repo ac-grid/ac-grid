@@ -14,8 +14,11 @@ import type { GridI18nConfig } from "./i18n";
 import type { GridStatePersistence } from "./grid-state";
 import type { KeyboardNavigationMode } from "../utils/keyboard-navigation";
 import type { TreeDataPath } from "../utils/tree-data";
+import type { GetContextMenuItems, GetMainMenuItems } from "./menu";
 
 export interface GridConfiguration<TData = unknown> {
+  getContextMenuItems?: GetContextMenuItems<TData>;
+  getMainMenuItems?: GetMainMenuItems<TData>;
   sortingConfig?: {
     enabled?: boolean;
     multiColumn?: boolean;
@@ -48,4 +51,7 @@ export interface FrameworkGridProps<TData> {
   data: TData[];
   columns: ColumnDef<TData, any>[];
   gridProps?: GridConfiguration<TData>;
+  /** Direct adapter props (RFC-0026); they take precedence over `gridProps`. */
+  getContextMenuItems?: GetContextMenuItems<TData>;
+  getMainMenuItems?: GetMainMenuItems<TData>;
 }

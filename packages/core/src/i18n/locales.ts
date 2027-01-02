@@ -41,6 +41,20 @@ export const enUS: LanguagePack = {
         "grid.filter.notBlank": "Not blank",
 
         "grid.column.dragToReorder": "Drag to reorder column",
+
+        "grid.menu.column": "Column menu",
+        "grid.menu.context": "Row menu",
+        "grid.menu.copy": "Copy",
+        "grid.menu.copyWithHeaders": "Copy with headers",
+        "grid.menu.exportCsv": "Export CSV",
+        "grid.menu.pinLeft": "Pin left",
+        "grid.menu.pinRight": "Pin right",
+        "grid.menu.unpin": "Unpin",
+        "grid.menu.sortAscending": "Sort ascending",
+        "grid.menu.sortDescending": "Sort descending",
+        "grid.menu.clearSort": "Clear sort",
+        "grid.menu.autoSize": "Auto-size this column",
+        "grid.menu.chooseColumns": "Choose columns",
     },
     dateFormat: {
         year: "numeric",
@@ -94,6 +108,20 @@ export const zhCN: LanguagePack = {
         "grid.filter.notBlank": "不为空",
 
         "grid.column.dragToReorder": "拖拽排序列",
+
+        "grid.menu.column": "列菜单",
+        "grid.menu.context": "行菜单",
+        "grid.menu.copy": "复制",
+        "grid.menu.copyWithHeaders": "复制（含表头）",
+        "grid.menu.exportCsv": "导出 CSV",
+        "grid.menu.pinLeft": "固定到左侧",
+        "grid.menu.pinRight": "固定到右侧",
+        "grid.menu.unpin": "取消固定",
+        "grid.menu.sortAscending": "升序排序",
+        "grid.menu.sortDescending": "降序排序",
+        "grid.menu.clearSort": "清除排序",
+        "grid.menu.autoSize": "自动调整此列宽度",
+        "grid.menu.chooseColumns": "选择列",
     },
     dateFormat: {
         year: "numeric",

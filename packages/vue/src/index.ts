@@ -35,6 +35,12 @@ const AcGridImpl = defineComponent({
       type: Object as PropType<FrameworkGridProps<unknown>["gridProps"]>,
       default: () => ({}),
     },
+    getContextMenuItems: {
+      type: Function as PropType<FrameworkGridProps<unknown>["getContextMenuItems"]>,
+    },
+    getMainMenuItems: {
+      type: Function as PropType<FrameworkGridProps<unknown>["getMainMenuItems"]>,
+    },
   },
   setup(props) {
     const element = ref<HTMLElement | null>(null);
@@ -44,6 +50,8 @@ const AcGridImpl = defineComponent({
         data: props.data,
         columns: props.columns,
         gridProps: props.gridProps,
+        getContextMenuItems: props.getContextMenuItems,
+        getMainMenuItems: props.getMainMenuItems,
       });
     };
     onMounted(sync);
