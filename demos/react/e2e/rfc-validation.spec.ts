@@ -1251,3 +1251,47 @@ test("RFC-0021 new records apply while a detail input is focused", async ({ page
     await expect(body.locator(":scope > .grid-row").first()).toContainText("Renamed");
     await expect.poll(() => viewportGaps(body)).toBe("none");
 });
+
+const caretChanges = [
+    // Each call is a new view: the sort direction flips, and the data array is a new one with the same records.
+    { name: "sorting", apply: (el: any) => el.setState({ sorting: [{ id: "firstName", desc: el.getState().sorting[0]?.desc === false }] }) },
+    { name: "same-record data replacement", apply: (el: any) => (el.data = [...(window as any).records]) },
+];
+
+for (const { name, apply } of caretChanges) {
+    test(`RFC-0021 ${name} keeps the caret and selection in a contenteditable detail`, async ({ page }) => {
+        await page.goto("/?rfc=0021");
+        await gridReady(page);
+        const grid = page.locator("wsx-ac-grid").first();
+        await grid.evaluate((el) => {
+            const host = el as any;
+            host.detailCellRenderer = () =>
+                Object.assign(document.createElement("div"), { className: "note", contentEditable: "true" });
+            (window as any).records = host.data.map((record: object) => ({ ...record }));
+            host.data = (window as any).records;
+        });
+        await domQuiet(page);
+        await bodyOf(page).locator(".grid-detail-toggle").first().click();
+        const note = grid.locator(".grid-row-detail .note");
+        await note.click();
+        await note.pressSequentially("abc");
+        await note.press("ArrowLeft");
+
+        await grid.evaluate(apply);
+        await domQuiet(page);
+        await expect(note).toBeFocused();
+        await page.keyboard.type("Z");
+        await expect(note).toHaveText("abZc");
+
+        // A backward range: anchored after "Z", extended left over "bZ".
+        await page.keyboard.press("Shift+ArrowLeft");
+        await page.keyboard.press("Shift+ArrowLeft");
+        await grid.evaluate(apply);
+        await domQuiet(page);
+        await expect(note).toBeFocused();
+        expect(await page.evaluate(() => {
+            const { anchorOffset, focusOffset } = getSelection()!;
+            return [anchorOffset, focusOffset, getSelection()!.toString()];
+        })).toEqual([3, 1, "bZ"]);
+    });
+}

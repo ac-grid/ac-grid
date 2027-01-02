@@ -1820,13 +1820,22 @@ export class Grid extends LightComponent {
         // Rendering moves the focused detail into the new body, which drops focus until the swap.
         this.heldDetail = this.getFocusedDetail();
         const field = this.heldDetail ? (document.activeElement as HTMLElement) : null;
+        // The move collapses a contenteditable selection and focus() does not bring it back. Inputs keep their own.
+        const selection = document.getSelection();
+        const range = field?.contains(selection?.anchorNode ?? null) && field.contains(selection!.focusNode)
+            ? [selection!.anchorNode!, selection!.anchorOffset, selection!.focusNode!, selection!.focusOffset] as const
+            : undefined;
         super._rerender();
         this.heldDetail = undefined;
         // Queued after the swap frame and before paint.
         requestAnimationFrame(() => {
             const body = this.getAttachedBody();
             if (!body) return;
-            if (field?.isConnected) field.focus({ preventScroll: true });
+            if (field?.isConnected) {
+                field.focus({ preventScroll: true });
+                // Anchor then focus, so a backward selection stays backward.
+                if (range) document.getSelection()!.setBaseAndExtent(...range);
+            }
             // The row window may have moved while the new body was waiting to be swapped in.
             if (body.dataset.virtualRev !== String(this.virtualRevision)) this.renderRowWindow();
             if (!offsets) return;
