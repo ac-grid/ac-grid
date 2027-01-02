@@ -1315,3 +1315,52 @@ for (const { name, apply } of caretChanges) {
         })).toEqual([3, 1, "bZ"]);
     });
 }
+
+test.describe("RFC-0027 tool panels and status bar", () => {
+    test.beforeEach(async ({ page }) => {
+        await page.goto("/?rfc=0027");
+        await gridReady(page);
+    });
+
+    test("RFC-0027 filters by typing, hides a column and changes the aggregation", async ({ page }) => {
+        const status = page.locator('.grid-status-bar [data-status-panel="rowCount"]');
+        await expect(status).toHaveText("Rows: 1000");
+
+        await page.getByRole("button", { name: "Filters" }).click();
+        const name = (await page.locator('.grid-body .grid-cell[data-column-id="firstName"]').first().innerText()).trim();
+        const input = page.locator('.grid-tool-panel [data-panel-column="firstName"] input');
+        await input.pressSequentially(name, { delay: 40 });
+        await expect(input).toHaveValue(name);
+        await expect(input).toBeFocused();
+        await expect(status).toHaveText(/^Rows: \d+ of 1000$/);
+
+        await page.getByRole("button", { name: "Columns" }).click();
+        // WSX drops a rerender requested within two frames of the previous one.
+        await domQuiet(page);
+        const header = page.locator('.grid-header [role="columnheader"][data-column-id="lastName"]');
+        const checkbox = page.locator('.grid-tool-panel [data-panel-column="lastName"] input');
+        await checkbox.click();
+        await expect(header).toHaveCount(0);
+        await checkbox.click();
+        await expect(header).toHaveCount(1);
+
+        await page.getByRole("button", { name: "Aggregation" }).click();
+        await domQuiet(page);
+        await page.locator('.grid-tool-panel [data-panel-column="age"] select').selectOption("max");
+        await expect(page.locator('[data-status-panel="aggregation"]')).toContainText(/\(max\): \d+/);
+    });
+
+    test("RFC-0027 keeps the panels in place while rows scroll", async ({ page }) => {
+        const body = page.locator(".grid-body");
+        const bar = page.locator(".grid-status-bar");
+        const before = await bar.boundingBox();
+        await body.evaluate((element) => (element.scrollTop = 5000));
+        await domQuiet(page);
+        expect(await bar.boundingBox()).toEqual(before);
+        await expect(page.locator(".grid-side-bar")).toBeInViewport();
+        const bodyBox = (await body.boundingBox())!;
+        const sideBox = (await page.locator(".grid-side-bar").boundingBox())!;
+        expect(sideBox.x).toBeGreaterThanOrEqual(bodyBox.x + bodyBox.width - 1);
+        expect(before!.y).toBeGreaterThanOrEqual(bodyBox.y + bodyBox.height - 1);
+    });
+});

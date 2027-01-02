@@ -1,0 +1,111 @@
+/** @jsxImportSource @wsxjs/wsx-core */
+import type { GridAggregationName } from "../types/grouping";
+import type { ToolPanelDef } from "../types/tool-panels";
+
+export interface PanelColumn {
+    id: string;
+    label: string;
+}
+
+export type ToolPanelContent =
+    | { panel: "columns"; columns: Array<PanelColumn & { checked?: boolean; disabled?: boolean; toggle: () => void }> }
+    | { panel: "filters"; columns: Array<PanelColumn & { value: string; setValue: (value: string) => void }> }
+    | {
+          panel: "aggregation";
+          columns: Array<PanelColumn & { value: string; setValue: (value: GridAggregationName | "") => void }>;
+      };
+
+const AGGREGATIONS = ["sum", "avg", "count", "min", "max"] as const;
+
+// `data-wsx-force-render`: WSX otherwise holds the grid's rerender until the focused field blurs.
+// The text filter goes without: a forced rerender replaces the input and drops keystrokes.
+function renderPanelBody(content: ToolPanelContent, noneLabel: string) {
+    if (content.panel === "columns") {
+        return content.columns.map((column) => (
+            <label key={`columns-${column.id}`} data-wsx-key={`columns-item-${column.id}`} className="grid-tool-panel-item" data-panel-column={column.id}>
+                <input
+                    type="checkbox"
+                    data-wsx-key={`panel-column-${column.id}`}
+                    data-wsx-force-render
+                    checked={column.checked}
+                    disabled={column.disabled}
+                    onChange={column.toggle}
+                />
+                <span>{column.label}</span>
+            </label>
+        ));
+    }
+    if (content.panel === "filters") {
+        return content.columns.map((column) => (
+            <label key={`filters-${column.id}`} data-wsx-key={`filters-item-${column.id}`} className="grid-tool-panel-item grid-tool-panel-field" data-panel-column={column.id}>
+                <span>{column.label}</span>
+                <input
+                    type="text"
+                    data-wsx-key={`panel-filter-${column.id}`}
+                    value={column.value}
+                    onInput={(event: Event) => column.setValue((event.target as HTMLInputElement).value)}
+                />
+            </label>
+        ));
+    }
+    return content.columns.map((column) => (
+        <label key={`aggregation-${column.id}`} data-wsx-key={`aggregation-item-${column.id}`} className="grid-tool-panel-item grid-tool-panel-field" data-panel-column={column.id}>
+            <span>{column.label}</span>
+            <select
+                data-wsx-key={`panel-aggregation-${column.id}`}
+                data-wsx-force-render
+                onChange={(event: Event) =>
+                    column.setValue((event.target as HTMLSelectElement).value as GridAggregationName | "")
+                }
+            >
+                <option key="none" data-wsx-key={`${column.id}-none`} value="" selected={column.value === ""}>{noneLabel}</option>
+                {AGGREGATIONS.map((name) => (
+                    <option key={name} data-wsx-key={`${column.id}-${name}`} value={name} selected={column.value === name}>{name}</option>
+                ))}
+                {column.value === "custom" ? <option value="custom" selected disabled>custom</option> : null}
+            </select>
+        </label>
+    ));
+}
+
+export function renderSideBar(props: {
+    panels: ToolPanelDef[];
+    labels: Record<ToolPanelDef, string>;
+    label: string;
+    noneLabel: string;
+    content?: ToolPanelContent;
+    emptyText: string;
+    onToggle: (panel: ToolPanelDef) => void;
+}) {
+    const { content } = props;
+    return (
+        <div className="grid-side-bar" role="group" aria-label={props.label}>
+            {content ? (
+                <div className="grid-tool-panel" data-tool-panel={content.panel} role="region" aria-label={props.labels[content.panel]}>
+                    {content.columns.length > 0 ? (
+                        renderPanelBody(content, props.noneLabel)
+                    ) : (
+                        <div className="grid-tool-panel-empty">{props.emptyText}</div>
+                    )}
+                </div>
+            ) : null}
+            <div className="grid-side-bar-tabs">
+                {props.panels.map((panel) => (
+                    <button
+                        key={panel}
+                        data-wsx-key={`side-bar-tab-${panel}`}
+                        type="button"
+                        className="grid-side-bar-tab"
+                        data-panel={panel}
+                        aria-expanded={content?.panel === panel ? "true" : "false"}
+                        // Blurring a filter field on mousedown would swap this button out before the click.
+                        onMouseDown={(event: Event) => event.preventDefault()}
+                        onClick={() => props.onToggle(panel)}
+                    >
+                        {props.labels[panel]}
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
+}

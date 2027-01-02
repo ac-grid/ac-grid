@@ -1,6 +1,7 @@
 import type { CellRange } from "./range-selection";
 import type { GridState, GridStateKey, GridStatePatch } from "./grid-state";
 import type { ColumnDef } from "./column";
+import type { ToolPanelDef } from "./tool-panels";
 
 export interface RangeChartColumn {
   id: string;
@@ -31,4 +32,7 @@ export interface GridElement extends HTMLElement {
   getState(): GridState;
   setState(state: GridStatePatch): void;
   resetState(keys?: GridStateKey[]): void;
+  setSideBarVisible(visible: boolean): void;
+  openToolPanel(panel: ToolPanelDef): void;
+  closeToolPanel(): void;
 }

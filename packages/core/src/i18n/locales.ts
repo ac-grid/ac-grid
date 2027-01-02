@@ -13,6 +13,15 @@ export const enUS: LanguagePack = {
         "grid.sort.clickToSortDesc": "Click to sort descending",
         "grid.sort.clickToClear": "Click to clear sort",
 
+        "grid.sideBar.columns": "Columns",
+        "grid.sideBar.filters": "Filters",
+        "grid.sideBar.aggregation": "Aggregation",
+        "grid.sideBar.label": "Tool panels",
+        "grid.sideBar.none": "None",
+        "grid.sideBar.empty": "No columns available",
+        "grid.statusBar.rows": "Rows",
+        "grid.statusBar.of": "of",
+
         "grid.pagination.showing": "Showing",
         "grid.pagination.to": "to",
         "grid.pagination.of": "of",
@@ -79,6 +88,15 @@ export const zhCN: LanguagePack = {
         "grid.sort.clickToSort": "点击排序",
         "grid.sort.clickToSortDesc": "点击降序排序",
         "grid.sort.clickToClear": "点击清除排序",
+
+        "grid.sideBar.columns": "列",
+        "grid.sideBar.filters": "过滤器",
+        "grid.sideBar.aggregation": "聚合",
+        "grid.sideBar.label": "工具面板",
+        "grid.sideBar.none": "无",
+        "grid.sideBar.empty": "没有可用的列",
+        "grid.statusBar.rows": "行数",
+        "grid.statusBar.of": "/",
 
         "grid.pagination.showing": "显示第",
         "grid.pagination.to": "至",

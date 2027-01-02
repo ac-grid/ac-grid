@@ -27,6 +27,7 @@ import type { GridStatePersistence } from "../types/grid-state";
 import type { GridMasterDetailOptions } from "../types/master-detail";
 import type { TreeDataPath } from "./tree-data";
 import type { GetContextMenuItems, GetMainMenuItems } from "../types/menu";
+import type { SideBarDef, StatusBarDef } from "../types/tool-panels";
 
 export interface CreateGridOptions<TData extends { userId?: string }> extends GridMasterDetailOptions<TData> {
   /**
@@ -89,6 +90,10 @@ export interface CreateGridOptions<TData extends { userId?: string }> extends Gr
   getDataPath?: TreeDataPath<TData>;
   /** Optional column definition for the tree label and expansion control (RFC-0020). */
   autoGroupColumnDef?: ColumnDef<TData>;
+  /** Side tool panels; `true` enables all built-in panels (RFC-0027). */
+  sideBar?: SideBarDef | boolean;
+  /** Bottom status bar (RFC-0027). */
+  statusBar?: StatusBarDef;
   /** Clipboard copy and paste (RFC-0023). */
   clipboard?: GridClipboardConfig<TData>;
   /** Cell range selection (RFC-0022). */
@@ -256,6 +261,9 @@ export function createGrid<TData extends { userId?: string }>(
   for (const key of ["isRowMaster", "detailRowHeight", "detailExpandMode", "detailCellRenderer", "masterDetail"] as const) {
     if (options[key] !== undefined) gridElement[key] = options[key];
   }
+
+  if (options.sideBar !== undefined) gridElement.sideBar = options.sideBar;
+  if (options.statusBar) gridElement.statusBar = options.statusBar;
 
   if (clipboard) {
     gridElement.clipboardConfig = clipboard;
