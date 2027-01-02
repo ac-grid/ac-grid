@@ -121,7 +121,7 @@
 | ------------------- | ---------- | ------- | --------------------------------------- | ------- |
 | 单元格公式          | Enterprise | ✔️ 引擎 | [0030](./rfc/completed/0030-formulas.md)    | v2.0.0  |
 | 服务端行模型 (SSRM) | Enterprise | ✔️      | [0031](rfc/completed/0031-server-side-row-model.md) | v2.0.0  |
-| AI Toolkit          | Enterprise | 🔮      | [0032](./rfc/0032-ai-toolkit.md)            | Stretch |
+| AI Toolkit          | Enterprise | 🔮      | [0032](rfc/completed/0032-ai-toolkit.md)            | Stretch |
 
 ---
 

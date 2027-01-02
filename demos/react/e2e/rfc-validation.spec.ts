@@ -740,6 +740,26 @@ test.describe("RFC validation demos (browser)", () => {
         expect(values).toEqual([...values].sort((a, b) => (descending ? b - a : a - b)));
     });
 
+    test("RFC-0032 applies a valid AI suggestion and rejects an unknown column", async ({ page }) => {
+        await page.goto("/?rfc=0032");
+        const grid = page.locator("wsx-ac-grid");
+        const names = grid.locator('.grid-body .grid-cell[data-column-id="firstName"]');
+        await gridReady(page);
+        await expect(names).toHaveText(["Ada", "Bo", "Cy", "Di"]);
+
+        await page.getByRole("button", { name: "show salaries" }).click();
+        await expect(page.getByTestId("ai-status")).toHaveText('AI suggestion rejected: "salary" is not sortable');
+        await expect(names).toHaveText(["Ada", "Bo", "Cy", "Di"]);
+
+        await page.getByRole("button", { name: "oldest over 30" }).click();
+        await expect(page.getByTestId("ai-status")).toHaveText("applied");
+        await expect(names).toHaveText(["Cy", "Ada"]);
+
+        const request = await page.getByTestId("ai-request").textContent();
+        expect(request).toContain('"id":"age"');
+        expect(request).not.toContain("Ada");
+    });
+
     test("RFC-0029 creates a bar chart from selected grid data", async ({ page }) => {
         await page.goto("/?rfc=0029");
         const grid = page.locator("wsx-ac-grid");

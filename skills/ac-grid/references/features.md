@@ -36,6 +36,7 @@ Option keys for `createGrid`. Shapes come from `packages/core/src/utils/create-g
 | 0029 | Integrated charts | `enableCharts: true`, `rangeSelection: { enabled: true }`, and `setupIntegratedCharts(grid, { adapter })`; create bar, line, or pie chart from selected range |
 | 0030 | Formulas | `createFormulaEngineFromMatrix(matrix)` then `engine.getValue(row, col)`; cycles return `#CYCLE!` |
 | 0031 | Server-side row model | `rowModelType: "serverSide"`, `serverSideDatasource: { getRows({ request, success, fail }) }`, `cacheBlockSize`; tree data with `isServerSideGroup` / `getServerSideGroupKey`; `grid.refreshServerSide()`. Needs a bounded grid height unless paginated |
+| 0032 | AI toolkit | `import { askGrid, applyGridSuggestion } from "@ac-grid/core/ai"`. `askGrid(grid, question, provider, { includeRowData? })` calls your async `provider(request)` and returns a validated `{ sorting?: [{ id, desc }], columnFilters?: { [id]: { operator, value, valueTo? } } }` without changing the grid; `applyGridSuggestion(grid, suggestion)` revalidates and applies it in one step, on page 1. Omitted fields keep state, empty ones clear it; `columnFilters` replaces all filters. Throws on anything invalid and in pivot mode. Set, multi and custom-filter columns cannot be filtered. Does not fire `onSortingChange` / `onFilterChange`. No network or SDK; rows are sent only with `includeRowData: true` (every field of every row) |
 | 0033 | E2E test infrastructure | Playwright browser test harness in `demos/react` (`pnpm test:e2e`) with deterministic fixture data and completed-RFC coverage checks |
 | 0035 | RFC-0010 E2E coverage | Browser E2E validation for RFC-0010 grouping, count/avg/sum aggregations, and expand/collapse controls (`/?rfc=0010`) |
 | 0047 | Sorting disable | `sorting: { enabled: false }` turns sorting off for every column: header clicks do not reorder rows and no sort indicator renders |
@@ -45,6 +46,6 @@ Option keys for `createGrid`. Shapes come from `packages/core/src/utils/create-g
 
 ## Not implemented (draft or stretch)
 
-0014 data export, 0018 state API, 0026 context menu, 0027 tool panels, 0031 server-side row model, 0032 AI toolkit.
+0014 data export, 0018 state API, 0026 context menu, 0027 tool panels, 0031 server-side row model.
 
 When one of these is implemented, add its row above and bump `version` in `skill-release.json`.

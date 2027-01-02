@@ -45,6 +45,7 @@ export const RFC_VALIDATION_ORDER = [
   "0029",
   "0030",
   "0031",
+  "0032",
   "0047",
   "0054",
   "0048",
@@ -815,6 +816,28 @@ export const RFC_VALIDATION_SPECS: Record<RfcValidationId, RfcValidationSpec> =
             setTimeout(() => success({ rowData: rows.slice(request.startRow, request.endRow), rowCount: rows.length }), 100);
           },
         },
+      }),
+    },
+    "0032": {
+      id: "0032",
+      title: "AI toolkit",
+      multicaIssue: "DEV-34",
+      hint: "假 provider 返回固定建议：有效建议过滤并排序；引用不存在的列时整体拒绝。发给 provider 的内容不含行数据。",
+      rowCount: 4,
+      showGlobalSearch: false,
+      columns: PERSON_COLUMNS.slice(0, 3),
+      buildOptions: (data, columns) => ({
+        // Fixed records, so the filtered and sorted result is known.
+        data: [
+          { ...data[0]!, firstName: "Ada", age: 36 },
+          { ...data[1]!, firstName: "Bo", age: 22 },
+          { ...data[2]!, firstName: "Cy", age: 51 },
+          { ...data[3]!, firstName: "Di", age: 29 },
+        ],
+        columns,
+        className: "h-full w-full",
+        sorting: { enabled: true },
+        filtering: { enabled: true },
       }),
     },
     "0029": {

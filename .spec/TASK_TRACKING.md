@@ -90,7 +90,10 @@
   - [ ] Multi Filter AND/OR 组合
   - [ ] 与 0003 文本过滤共存
   - [ ] 大数据集 Set Filter 虚拟列表
-- [ ] Track RFC 0032: AI toolkit (RFC 0032)
+- [x] Track RFC 0032: AI toolkit (RFC 0032)
+  - [ ] 可插拔 provider（宿主异步函数）
+  - [ ] `askGrid` / `applyGridSuggestion` 过滤与排序建议
+  - [ ] 行数据默认不交给 provider（显式 opt-in）
 - [ ] Implement RFC 0036: Demo and E2E quality remediation (RFC 0036)
 - [ ] Implement RFC 0037: Dev port assignment and Spark registration (RFC 0037)
 - [ ] Implement RFC 0038: RFC-0005 虚拟滚动验证计划 (RFC 0038)

@@ -5,6 +5,7 @@ import { createFormulaEngineFromMatrix, createGrid, I18nManager } from "@ac-grid
 
 import { makeData } from "./stories/makeData";
 import { FrameworkBindingDemo } from "./FrameworkBindingDemo";
+import { AiToolkitDemo } from "./AiToolkitDemo";
 import {
     DEMO_CLIPBOARD_COPY_EVENT,
     DEMO_CLIPBOARD_SOURCE_ID,
@@ -335,6 +336,7 @@ function App() {
 
                     {rfcId === "0017" ? <FrameworkBindingDemo /> : null}
                     {rfcId === "0030" ? <FormulaSheet /> : null}
+                    {rfcId === "0032" ? <AiToolkitDemo getGrid={() => gridRef.current} /> : null}
 
                     {rfcId === "0054" ? (
                         <section className="demo-pagination-i18n-panel" aria-label="分页文案验证">
