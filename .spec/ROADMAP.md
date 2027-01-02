@@ -275,7 +275,7 @@ AC Grid 致力于成为 **基于 Web Components 标准的高性能数据表格�
 | ------------ | ------------------------------------------- | ---------- |
 | 单元格公式   | [0030](./rfc/completed/0030-formulas.md)    | ✔️ 已完成  |
 | 服务端行模型 | [0031](rfc/completed/0031-server-side-row-model.md) | Implemented      |
-| AI Toolkit   | [0032](./rfc/0032-ai-toolkit.md)            | 🔮 Stretch |
+| AI Toolkit   | [0032](rfc/completed/0032-ai-toolkit.md)            | Implemented   |
 
 ---
 
@@ -497,3 +497,4 @@ MIT License
 | 0057 | [apps/site typecheck, lint and test failures](rfc/completed/0057-site-checks-green.md) | Implemented |
 | 0058 | [Runtime test of the ECharts adapter on ECharts 6](rfc/completed/0058-echarts-adapter-runtime-test.md) | Implemented |
 | 0059 | [CI quality gates for pull requests](rfc/0059-ci-quality-gates.md) | Approved |
+| 0060 | [Replay grid renders requested during editing transitions](rfc/completed/0060-editing-render-replay.md) | Implemented |

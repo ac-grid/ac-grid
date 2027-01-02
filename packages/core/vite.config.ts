@@ -17,10 +17,11 @@ export default defineConfig({
     ],
     build: {
         lib: {
-            entry: resolve(__dirname, "src/index.ts"),
+            entry: { index: resolve(__dirname, "src/index.ts"), ai: resolve(__dirname, "src/ai.ts") },
             name: "AcGridCore",
             formats: ["es"],
-            fileName: "index",
+            fileName: (_format, entryName) => `${entryName}.js`,
+            cssFileName: "index",
         },
         rollupOptions: {
             external: [

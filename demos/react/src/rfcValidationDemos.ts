@@ -45,10 +45,12 @@ export const RFC_VALIDATION_ORDER = [
   "0029",
   "0030",
   "0031",
+  "0032",
   "0047",
   "0054",
   "0048",
   "0049",
+  "0060",
 ] as const;
 
 export type RfcValidationId = (typeof RFC_VALIDATION_ORDER)[number];
@@ -817,6 +819,28 @@ export const RFC_VALIDATION_SPECS: Record<RfcValidationId, RfcValidationSpec> =
         },
       }),
     },
+    "0032": {
+      id: "0032",
+      title: "AI toolkit",
+      multicaIssue: "DEV-34",
+      hint: "假 provider 返回固定建议：有效建议过滤并排序；引用不存在的列时整体拒绝。发给 provider 的内容不含行数据。",
+      rowCount: 4,
+      showGlobalSearch: false,
+      columns: PERSON_COLUMNS.slice(0, 3),
+      buildOptions: (data, columns) => ({
+        // Fixed records, so the filtered and sorted result is known.
+        data: [
+          { ...data[0]!, firstName: "Ada", age: 36 },
+          { ...data[1]!, firstName: "Bo", age: 22 },
+          { ...data[2]!, firstName: "Cy", age: 51 },
+          { ...data[3]!, firstName: "Di", age: 29 },
+        ],
+        columns,
+        className: "h-full w-full",
+        sorting: { enabled: true },
+        filtering: { enabled: true },
+      }),
+    },
     "0029": {
       id: "0029",
       title: "Integrated charts",
@@ -965,6 +989,23 @@ export const RFC_VALIDATION_SPECS: Record<RfcValidationId, RfcValidationSpec> =
         className: "h-full w-full",
         pagination: { enabled: true, pageSize: 10, pageSizeOptions: [10, 20] },
       }),
+    },
+    "0060": {
+      id: "0060",
+      title: "Editing render replay",
+      multicaIssue: "DEV-423",
+      hint: "双击编辑后立即按 Esc：即使表格仍在渲染，编辑框也应关闭。",
+      rowCount: 50,
+      showGlobalSearch: false,
+      columns: PERSON_COLUMNS.slice(0, 4),
+      buildOptions: (data, columns) => ({
+        data,
+        columns,
+        className: "h-full w-full",
+      }),
+      afterMount: (grid) => {
+        grid.editingConfig = { enabled: true, mode: "doubleClick" };
+      },
     },
   };
 

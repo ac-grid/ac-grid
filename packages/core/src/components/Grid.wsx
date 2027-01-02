@@ -590,6 +590,7 @@ export class Grid extends LightComponent {
     }
 
     private applyGridState(state: GridState): void {
+        this.replayRenderIfBusy();
         this.columnSizing = { ...state.columnSizing };
         this.columnOrder = [...state.columnOrder];
         this.sorting = state.sorting.map((item) => ({ ...item }));
@@ -3963,12 +3964,17 @@ export class Grid extends LightComponent {
         }
     }
 
-    private filterRenderDropped = false;
+    private renderDropped = false;
+
+    /** WSX drops a rerender requested while one is in progress; `onRendered` asks for it again. */
+    private replayRenderIfBusy(): void {
+        if ((this as unknown as { _isRendering?: boolean })._isRendering) this.renderDropped = true;
+    }
 
     protected onRendered(): void {
         super.onRendered?.();
-        if (!this.filterRenderDropped) return;
-        this.filterRenderDropped = false;
+        if (!this.renderDropped) return;
+        this.renderDropped = false;
         // `_isRendering` is cleared right after this hook returns.
         queueMicrotask(() => this.scheduleRerender());
     }
@@ -3976,8 +3982,7 @@ export class Grid extends LightComponent {
     /** RFC-0003: 设置列过滤 */
     public setColumnFilter(columnId: string, condition: ColumnFilterValue): void {
         const normalized = this.normalizeColumnFilterValue(condition);
-        // WSX drops a rerender requested while one is in progress, which fast typing in a filter menu hits.
-        if ((this as unknown as { _isRendering?: boolean })._isRendering) this.filterRenderDropped = true;
+        this.replayRenderIfBusy();
         this.columnFilters = { ...this.columnFilters, [columnId]: normalized };
         this.notifyFilterChange();
         this.updateTable();
@@ -4176,6 +4181,7 @@ export class Grid extends LightComponent {
             }
         }
 
+        this.replayRenderIfBusy();
         this.editingState = { rowId, columnId, value: initialValue, error: undefined };
         this._editingConfig.onEditStart?.(rowId, columnId);
         // editingState is @state, so re-render happens automatically;
@@ -4191,6 +4197,7 @@ export class Grid extends LightComponent {
         const validation = validateEditValue(newValue, row, columnDef?.validateEdit);
 
         if (!validation.valid) {
+            this.replayRenderIfBusy();
             this.editingState = {
                 ...this.editingState,
                 value: newValue,
@@ -4232,6 +4239,7 @@ export class Grid extends LightComponent {
     }
 
     public cancelEdit(notify = true, restoreFocus = true) {
+        this.replayRenderIfBusy();
         const { rowId, columnId } = this.editingState;
         if (rowId && columnId && notify) {
             this._editingConfig.onEditCancel?.(rowId, columnId);

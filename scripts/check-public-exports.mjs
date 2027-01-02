@@ -9,6 +9,7 @@ const publicPackages = {
         sourceEntry: "src/index.ts",
         ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
         "./styles": "./dist/index.css",
+        "./ai": { types: "./dist/ai.d.ts", default: "./dist/ai.js" },
     },
     "theme-base": {
         sourceEntry: "src/index.ts",

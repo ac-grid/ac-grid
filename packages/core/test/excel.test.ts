@@ -53,4 +53,22 @@ describe('Excel export', () => {
       vi.unstubAllGlobals();
     }
   });
+  it('leaves width and number format at their defaults when a style omits them', async () => {
+    let blob: Blob | undefined;
+    vi.stubGlobal('URL', { createObjectURL: vi.fn((value: Blob) => { blob = value; return 'blob:test'; }), revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      await exportExcel([{ value: 7 }], [{ id: 'value', header: 'Value' }], { columnStyles: { value: { bold: true } } });
+      const buffer = await new Promise<ArrayBuffer>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result as ArrayBuffer); reader.onerror = reject; reader.readAsArrayBuffer(blob!); });
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(buffer as never);
+      const sheet = workbook.worksheets[0]!;
+      expect(sheet.getCell('A2').font).toMatchObject({ bold: true });
+      expect(sheet.getCell('A2').numFmt).toBeUndefined();
+      expect(sheet.getColumn(1).width).toBe(9); // Excel's default, not a custom width
+    } finally {
+      click.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
 });

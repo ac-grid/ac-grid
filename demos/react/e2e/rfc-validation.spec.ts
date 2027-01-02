@@ -355,6 +355,30 @@ test.describe("RFC validation demos (browser)", () => {
         await expect(cell).toHaveText(`${original} Saved`);
     });
 
+    test("RFC-0060 closes the editor when Escape is pressed while it is still rendering", async ({ page }) => {
+        await page.goto("/?rfc=0060");
+        await gridReady(page);
+        const cell = page.locator('.grid-row .grid-cell[data-column-id="firstName"]').first();
+        const original = await cell.innerText();
+        // The observer runs as soon as the editor is inserted, inside the render that created it.
+        await page.evaluate(() => {
+            const observer = new MutationObserver(() => {
+                const input = document.querySelector("wsx-ac-cell-editor input");
+                if (!input) return;
+                observer.disconnect();
+                document.body.dataset.escapeSent = "true";
+                input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+        });
+
+        await cell.dblclick();
+        // Without this the checks below can pass before the editor ever appears.
+        await expect(page.locator("body")).toHaveAttribute("data-escape-sent", "true");
+        await expect(page.locator("wsx-ac-cell-editor")).toHaveCount(0);
+        await expect(cell).toHaveText(original);
+    });
+
     test("RFC-0012 keeps keyboard focus after the grid re-renders and moves it with the arrow keys", async ({ page }) => {
         await page.goto("/?rfc=0012");
         await gridReady(page);
@@ -738,6 +762,39 @@ test.describe("RFC validation demos (browser)", () => {
         expect(values.length).toBeGreaterThan(5);
         const descending = await grid.locator('.grid-header-cell[data-column-id="age"]').getAttribute("aria-sort") === "descending";
         expect(values).toEqual([...values].sort((a, b) => (descending ? b - a : a - b)));
+    });
+
+    test("RFC-0032 applies a valid AI suggestion and rejects an unknown column", async ({ page }) => {
+        await page.goto("/?rfc=0032");
+        const grid = page.locator("wsx-ac-grid");
+        const names = grid.locator('.grid-body .grid-cell[data-column-id="firstName"]');
+        await gridReady(page);
+        await expect(names).toHaveText(["Ada", "Bo", "Cy", "Di"]);
+
+        await page.getByRole("button", { name: "show salaries" }).click();
+        await expect(page.getByTestId("ai-status")).toHaveText('AI suggestion rejected: "salary" is not sortable');
+        await expect(names).toHaveText(["Ada", "Bo", "Cy", "Di"]);
+
+        await page.getByRole("button", { name: "oldest over 30" }).click();
+        await expect(page.getByTestId("ai-status")).toHaveText("applied");
+        await expect(names).toHaveText(["Cy", "Ada"]);
+
+        const request = await page.getByTestId("ai-request").textContent();
+        expect(request).toContain('"id":"age"');
+        expect(request).not.toContain("Ada");
+
+        // A state applied while the previous one is still rendering must reach the screen.
+        await grid.evaluate(async (element) => {
+            const host = element as unknown as { setState(state: object): void; _isRendering: boolean };
+            const frame = () => new Promise(requestAnimationFrame);
+            while (host._isRendering) await frame();
+            host.setState({ sorting: [{ id: "age", desc: false }] });
+            while (!host._isRendering) await frame();
+            host.setState({ sorting: [{ id: "age", desc: true }] });
+            // The old rows stay up until the first render lands; let every render finish.
+            for (let i = 0; i < 12; i++) await frame();
+        });
+        await expect(names).toHaveText(["Cy", "Ada"]);
     });
 
     test("RFC-0029 creates a bar chart from selected grid data", async ({ page }) => {

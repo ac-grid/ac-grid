@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { waitFor } from "@testing-library/dom";
 import "../src/components/Grid.wsx";
 import { createGrid, type CreateGridOptions } from "../src/utils/create-grid";
+import { openGridMenu, type MenuNode } from "../src/components/GridMenu";
 
 type Person = { userId: string; name: string; age: number };
 
@@ -225,5 +226,74 @@ describe("RFC-0026 column menu", () => {
         expect(getMainMenuItems.mock.calls[0]).toEqual([expect.objectContaining({ api: grid })]);
         grid.remove();
         expect(document.querySelector("ac-grid-menu")).toBeNull();
+    });
+});
+
+describe("openGridMenu", () => {
+    const open = (nodes: MenuNode[], dir: "ltr" | "rtl" = "ltr") => {
+        const onClose = vi.fn();
+        const close = openGridMenu(nodes, { x: 0, y: 0, dir, label: "Menu", onClose });
+        return { close, onClose };
+    };
+    const menus = () => document.querySelectorAll('[role="menu"]');
+    const parentNode: MenuNode = { id: "sub", label: "Sub", children: [{ id: "c", label: "C" }] };
+    const enter = (id: string) => item(id).dispatchEvent(new Event("pointerenter"));
+
+    it("mirrors the submenu keys in right-to-left grids", () => {
+        open([parentNode], "rtl");
+        key("ArrowRight");
+        expect(menus()).toHaveLength(1);
+        key("ArrowLeft");
+        expect(document.activeElement).toBe(item("c"));
+        key("ArrowRight");
+        expect(document.activeElement).toBe(item("sub"));
+        expect(menus()).toHaveLength(1);
+        expect(item("sub").getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("notifies onClose once however often it is closed", () => {
+        const { close, onClose } = open([{ id: "a", label: "A" }]);
+        close();
+        close();
+        expect(onClose.mock.calls).toEqual([[true]]);
+    });
+
+    it("stays open on a press inside and suppresses the browser menu", () => {
+        const { onClose } = open([{ id: "a", label: "A" }]);
+        item("a").dispatchEvent(new Event("pointerdown", { bubbles: true }));
+        expect(onClose).not.toHaveBeenCalled();
+        expect(rightClick(document.querySelector<HTMLElement>("ac-grid-menu")!).defaultPrevented).toBe(true);
+    });
+
+    it("does not open the submenu of a disabled item", () => {
+        open([{ id: "off", label: "Off", disabled: true, children: [{ id: "c", label: "C" }] }]);
+        key("ArrowRight", item("off"));
+        expect(menus()).toHaveLength(1);
+        expect(item("off").getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("follows the pointer and closes the submenu only over a leaf item", () => {
+        open([parentNode, { id: "leaf", label: "Leaf" }]);
+        item("sub").click();
+        enter("sub");
+        expect(document.activeElement).toBe(item("sub"));
+        expect(menus()).toHaveLength(2);
+        enter("leaf");
+        expect(document.activeElement).toBe(item("leaf"));
+        expect(menus()).toHaveLength(1);
+        expect(item("sub").getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("wraps upwards with ArrowUp and jumps to the first item with Home", () => {
+        open([{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "d", label: "D" }]);
+        key("ArrowUp");
+        expect(document.activeElement).toBe(item("d"));
+        key("ArrowUp");
+        expect(document.activeElement).toBe(item("b"));
+        key("Home");
+        expect(document.activeElement).toBe(item("a"));
+        // From the menu itself no item is current, so ArrowUp starts at the end.
+        key("ArrowUp", menus()[0]);
+        expect(document.activeElement).toBe(item("d"));
     });
 });

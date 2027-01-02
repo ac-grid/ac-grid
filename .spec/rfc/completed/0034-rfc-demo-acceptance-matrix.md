@@ -62,6 +62,7 @@ AC Grid 建立「已完成 RFC 演示验收矩阵」（Demo Acceptance Matrix）
 | **0021** | 主从表格 | `/?rfc=0021` | 主行展开后紧随子表格，收到该行数据；折叠后移除；排序后详情跟随主行；非主行无展开按钮；虚拟滚动高度计入详情高度 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0021 ...`) | ✅ 达标 |
 | **0030** | 单元格公式引擎 | `/?rfc=0030` | 独立引擎（未接入 Grid）：可编辑公式表输入数字与 `=` 公式；SUM、AVG、MAX-MIN、COUNT 求值；`#DIV/0!`、`#NAME?`、`#CYCLE!` 及环路消除后恢复；改动输入后依赖格增量重算 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0030 formula engine` 下 5 个用例) | ✅ 达标 |
 | **0031** | 服务端行模型 | `/?rfc=0031` | 行按块从数据源读取；滚动到末尾才请求末尾块；点击表头由服务端排序 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0031 loads server blocks...`) | ✅ 达标 |
+| **0032** | AI 工具包 | `/?rfc=0032` | 假 provider 的有效建议过滤并排序行；引用未知列时整体拒绝、行不变；provider 入参不含单元格值 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0032 applies a valid AI suggestion...`) | ✅ 达标 |
 | **0047** | 禁用排序 | `/?rfc=0047` | 设置 `sorting.enabled=false` 后，点击表头不改变行顺序，也不显示排序指示器 | `demos/react/e2e/rfc-validation.spec.ts` (`sorting.enabled=false keeps row order and hides sort indicators (RFC-0047)`) | ✅ 达标 |
 | **0048** | Enter 编辑焦点与原值 | `/?rfc=0048` | text、number、date 三类编辑器按 Enter 后均获得焦点并保留原值 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0048 focuses ...`) | ✅ 达标 |
 | **0049** | 无键盘导航时 Enter 触发编辑 | `/?rfc=0049` | enter/both 在键盘导航关闭时启动编辑；doubleClick 不响应 Enter；开启导航时只启动一次 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0049 ...`) | ✅ 达标 |
@@ -78,6 +79,7 @@ AC Grid 建立「已完成 RFC 演示验收矩阵」（Demo Acceptance Matrix）
 | **0027** | 工具面板与状态栏 | `/?rfc=0027` | 侧边面板隐藏/恢复列、按列过滤、选择聚合；状态栏行数与聚合摘要随之更新，面板与状态栏在虚拟滚动区域之外 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0027 tool panels and status bar`) | ✅ 达标 |
 | **0028** | 高级过滤 | `/?rfc=0028` | Set Filter 虚拟列表可搜索并过滤；Multi Filter AND/OR；数字与日期范围过滤；与文本过滤共存 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0028 advanced filtering`) | ✅ 达标 |
 | **0029** | 集成图表 | `/?rfc=0029` | 拖选单元格范围并创建柱状图；图表显示所选行的姓名分类和年龄数据 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0029 creates a bar chart from selected grid data`) | ✅ 达标 |
+| **0060** | 编辑切换渲染重放 | `/?rfc=0060` | 编辑框刚插入、表格仍在渲染时按 Escape，编辑框关闭且单元格保留原值 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0060 closes the editor...`) | ✅ 达标 |
 
 ---
 

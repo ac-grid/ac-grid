@@ -165,4 +165,13 @@ describe("syncGridProperties menu callbacks (RFC-0026)", () => {
     expect(element.getContextMenuItems).toBeUndefined();
     expect(element.getMainMenuItems).toBeUndefined();
   });
+
+  it("prefers the direct getMainMenuItems prop over gridProps", () => {
+    const element = {} as HTMLElement & Record<string, unknown>;
+    const direct = () => [];
+    const nested = () => [];
+
+    syncGridProperties(element, { data: [], columns: [], getMainMenuItems: direct, gridProps: { getMainMenuItems: nested } });
+    expect(element.getMainMenuItems).toBe(direct);
+  });
 });
