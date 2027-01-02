@@ -10,6 +10,7 @@ import type { GridRangeSelectionConfig } from "./range-selection";
 import type { GridPinningConfig } from "./pinning";
 import type { GridEditingConfig } from "./editing";
 import type { GridGroupingConfig } from "./grouping";
+import type { GridPivotConfig } from "./pivot";
 import type { GridI18nConfig } from "./i18n";
 import type { GridStatePersistence } from "./grid-state";
 import type { KeyboardNavigationMode } from "../utils/keyboard-navigation";
@@ -36,6 +37,7 @@ export interface GridConfiguration<TData = unknown> extends GridMasterDetailOpti
   pinningConfig?: GridPinningConfig;
   editingConfig?: GridEditingConfig;
   groupingConfig?: GridGroupingConfig;
+  pivotConfig?: GridPivotConfig;
   treeData?: boolean;
   getDataPath?: TreeDataPath<TData>;
   autoGroupColumnDef?: ColumnDef<TData>;

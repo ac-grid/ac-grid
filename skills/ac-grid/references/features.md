@@ -29,6 +29,7 @@ Option keys for `createGrid`. Shapes come from `packages/core/src/utils/create-g
 | 0022 | Range selection | `rangeSelection: { enabled: true }`; read with `grid.getCellRanges()` |
 | 0021 | Master/Detail | `masterDetail: true`, `detailCellRenderer: ({ data, row }) => HTMLElement`, `detailRowHeight` (default 200), `isRowMaster(data)`, `detailExpandMode: "single" \| "multiple"`; the renderer may return a sub-grid |
 | 0023 | Clipboard | `clipboard: { enabled: true, suppressClipboardApi, copyToClipboard, readFromClipboard, processCellForClipboard, processCellFromClipboard }`; Ctrl/Cmd+C copies the clicked cell, Ctrl/Cmd+V pastes from it |
+| 0024 | Pivot mode | `pivot: { pivotMode: true, pivotKeys?, valueCols? }` (or `grid.pivotConfig`), column `pivot` / `enablePivot` / `aggFunc`; row dimensions come from `grouping.initialGrouping`; pivoted grid is read-only and `exportToCSV` exports the result |
 | 0029 | Integrated charts | `enableCharts: true`, `rangeSelection: { enabled: true }`, and `setupIntegratedCharts(grid, { adapter })`; create bar, line, or pie chart from selected range |
 | 0030 | Formulas | `createFormulaEngineFromMatrix(matrix)` then `engine.getValue(row, col)`; cycles return `#CYCLE!` |
 | 0033 | E2E test infrastructure | Playwright browser test harness in `demos/react` (`pnpm test:e2e`) with deterministic fixture data and completed-RFC coverage checks |
@@ -40,6 +41,6 @@ Option keys for `createGrid`. Shapes come from `packages/core/src/utils/create-g
 
 ## Not implemented (draft or stretch)
 
-0014 data export, 0018 state API, 0024 pivot, 0025 advanced Excel export, 0026 context menu, 0027 tool panels, 0028 advanced filtering, 0031 server-side row model, 0032 AI toolkit.
+0014 data export, 0018 state API, 0025 advanced Excel export, 0026 context menu, 0027 tool panels, 0028 advanced filtering, 0031 server-side row model, 0032 AI toolkit.
 
 When one of these is implemented, add its row above and bump `version` in `skill-release.json`.

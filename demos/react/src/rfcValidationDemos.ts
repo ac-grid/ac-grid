@@ -37,6 +37,7 @@ export const RFC_VALIDATION_ORDER = [
   "0021",
   "0022",
   "0023",
+  "0024",
   "0029",
   "0030",
   "0047",
@@ -696,6 +697,33 @@ export const RFC_VALIDATION_SPECS: Record<RfcValidationId, RfcValidationSpec> =
         host.parentElement?.appendChild(output);
         show();
       },
+    },
+    "0024": {
+      id: "0024",
+      title: "Pivot mode",
+      multicaIssue: "DEV-27",
+      hint: "按姓氏分行，按状态透视成列并汇总访问量；姓氏列左固定，访问量生成列右固定。可导出 CSV。",
+      rowCount: 4,
+      showGlobalSearch: false,
+      columns: [
+        { accessorKey: "lastName", header: "Last name", pin: "left" },
+        { accessorKey: "status", header: "Status", pivot: true },
+        { accessorKey: "visits", header: "Visits", aggFunc: "sum", pin: "right" },
+      ],
+      // Fixed records, so the pivot totals are known.
+      buildOptions: (data, columns) => ({
+        data: [
+          { ...data[0]!, userId: "p1", lastName: "Chen", status: "single", visits: 3 },
+          { ...data[1]!, userId: "p2", lastName: "Chen", status: "single", visits: 4 },
+          { ...data[2]!, userId: "p3", lastName: "Chen", status: "complicated", visits: 5 },
+          { ...data[3]!, userId: "p4", lastName: "Diaz", status: "single", visits: 6 },
+        ],
+        columns,
+        className: "h-full w-full",
+        pinning: { enabled: true },
+        grouping: { enabled: true, initialGrouping: ["lastName"] },
+        pivot: { pivotMode: true },
+      }),
     },
     "0029": {
       id: "0029",
