@@ -51,6 +51,7 @@ export type {
   EditTrigger,
 } from "./types/editing";
 export type { GridPivotConfig } from "./types/pivot";
+export type { SideBarDef, StatusBarDef, StatusPanelDef, ToolPanelDef } from "./types/tool-panels";
 export {
   AGGREGATION_FN_SUM,
   AGGREGATION_FN_AVG,

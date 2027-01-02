@@ -30,6 +30,7 @@ Option keys for `createGrid`. Shapes come from `packages/core/src/utils/create-g
 | 0021 | Master/Detail | `masterDetail: true`, `detailCellRenderer: ({ data, row }) => HTMLElement`, `detailRowHeight` (default 200), `isRowMaster(data)`, `detailExpandMode: "single" \| "multiple"`; the renderer may return a sub-grid |
 | 0023 | Clipboard | `clipboard: { enabled: true, suppressClipboardApi, copyToClipboard, readFromClipboard, processCellForClipboard, processCellFromClipboard }`; Ctrl/Cmd+C copies the clicked cell, Ctrl/Cmd+V pastes from it |
 | 0024 | Pivot mode | `pivot: { pivotMode: true, pivotKeys?, valueCols? }` (or `grid.pivotConfig`), column `pivot` / `enablePivot` / `aggFunc`; row dimensions come from `grouping.initialGrouping`; pivoted grid is read-only and `exportToCSV` exports the result |
+| 0027 | Tool panels / status bar | `sideBar: true \| { toolPanels: ["columns", "filters", "aggregation"], defaultToolPanel?, hiddenByDefault? }`, `statusBar: { statusPanels: ["rowCount", "aggregation"] }`; `grid.openToolPanel(id)`, `closeToolPanel()`, `setSideBarVisible(bool)` |
 | 0029 | Integrated charts | `enableCharts: true`, `rangeSelection: { enabled: true }`, and `setupIntegratedCharts(grid, { adapter })`; create bar, line, or pie chart from selected range |
 | 0030 | Formulas | `createFormulaEngineFromMatrix(matrix)` then `engine.getValue(row, col)`; cycles return `#CYCLE!` |
 | 0033 | E2E test infrastructure | Playwright browser test harness in `demos/react` (`pnpm test:e2e`) with deterministic fixture data and completed-RFC coverage checks |

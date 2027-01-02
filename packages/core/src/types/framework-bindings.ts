@@ -17,6 +17,7 @@ import type { KeyboardNavigationMode } from "../utils/keyboard-navigation";
 import type { GridMasterDetailOptions } from "./master-detail";
 import type { TreeDataPath } from "../utils/tree-data";
 import type { GetContextMenuItems, GetMainMenuItems } from "./menu";
+import type { SideBarDef, StatusBarDef } from "./tool-panels";
 
 export interface GridConfiguration<TData = unknown> extends GridMasterDetailOptions<TData> {
   getContextMenuItems?: GetContextMenuItems<TData>;
@@ -38,6 +39,8 @@ export interface GridConfiguration<TData = unknown> extends GridMasterDetailOpti
   editingConfig?: GridEditingConfig;
   groupingConfig?: GridGroupingConfig;
   pivotConfig?: GridPivotConfig;
+  sideBar?: SideBarDef | boolean;
+  statusBar?: StatusBarDef;
   treeData?: boolean;
   getDataPath?: TreeDataPath<TData>;
   autoGroupColumnDef?: ColumnDef<TData>;

@@ -86,7 +86,6 @@
 - [ ] Track RFC 0016: Theme system architecture (RFC 0016)
 - [ ] Track RFC 0025: Advanced Excel export (RFC 0025)
 - [ ] Track RFC 0026: Context and column menus (RFC 0026)
-- [ ] Track RFC 0027: Tool panels and status bar (RFC 0027)
 - [ ] Track RFC 0028: Advanced filtering (RFC 0028)
 - [ ] Track RFC 0031: Server-side row model (RFC 0031)
 - [ ] Track RFC 0032: AI toolkit (RFC 0032)
@@ -152,5 +151,11 @@
 - [x] Track RFC 0020: Tree data (RFC 0020)
 - [x] Track RFC 0021: Master/detail (RFC 0021)
 - [x] Track RFC 0024: Pivot mode (RFC 0024)
+- [x] Track RFC 0027: Tool panels and status bar (RFC 0027)
+  - [x] `sideBar: { toolPanels: [...] }`
+  - [x] 内置 panels：`columns`, `filters`, `aggregation`
+  - [x] `statusBar: { statusPanels: [...] }`
+  - [x] 主题 token 一致（0016）
+
 
 

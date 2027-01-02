@@ -109,7 +109,7 @@
 | 透视模式 (Pivot)         | Enterprise | 📝      | [0024](rfc/completed/0024-pivot-mode.md)                      | v1.2.0 |
 | Excel 导出（样式/公式）  | Enterprise | 📝      | [0025](./rfc/0025-excel-export-advanced.md)           | v1.2.0 |
 | 右键/列菜单              | Enterprise | 📝      | [0026](./rfc/0026-context-menu-column-menu.md)        | v1.1.0 |
-| 工具面板 / 状态栏        | Enterprise | 📝      | [0027](./rfc/0027-tool-panels-status-bar.md)          | v1.2.0 |
+| 工具面板 / 状态栏        | Enterprise | ✅      | [0027](rfc/completed/0027-tool-panels-status-bar.md)          | v1.2.0 |
 | 高级过滤 (Set/Multi)     | Enterprise | 📝      | [0028](./rfc/0028-advanced-filtering.md)              | v1.2.0 |
 | 集成图表                 | Enterprise | ✅      | [0029](./rfc/completed/0029-integrated-charts.md)              | v1.2.0 |
 
@@ -153,9 +153,9 @@
 | ------------------- | ------ | ------ | ------ | ------ |
 | Phase 0             | 2      | 2      | 0      | 0      |
 | Phase 1 (0002–0019) | 18     | 11     | 0      | 7      |
-| Phase 2 (0020–0029) | 10     | 5      | 0      | 5      |
+| Phase 2 (0020–0029) | 10     | 6      | 0      | 4      |
 | Phase 3 (0030–0032) | 3      | 1      | 0      | 2      |
-| **合计**            | **33** | **19** | **0**  | **14** |
+| **合计**            | **33** | **20** | **0**  | **13** |
 
 ---
 

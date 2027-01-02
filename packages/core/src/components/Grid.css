@@ -592,3 +592,94 @@
 .ac-grid .grid-header-cell:focus-within .column-menu-button {
     opacity: 1;
 }
+
+/* RFC-0027: tool panels and status bar, outside the virtualized viewport */
+.ac-grid.has-side-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.ac-grid .grid-side-bar {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  min-height: 0;
+  border-left: 1px solid var(--ac-grid-border, #babfc7);
+  background-color: var(--ac-grid-bg-header, #f8f8f8);
+}
+
+.ac-grid .grid-tool-panel {
+  width: 220px;
+  overflow: auto;
+  padding: 8px;
+  border-right: 1px solid var(--ac-grid-border, #babfc7);
+  background-color: var(--ac-grid-bg-cell, #ffffff);
+}
+
+.ac-grid .grid-tool-panel-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.ac-grid .grid-tool-panel-field {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.ac-grid .grid-tool-panel-field input,
+.ac-grid .grid-tool-panel-field select {
+  font: inherit;
+  color: inherit;
+  background-color: var(--ac-grid-bg-cell, #ffffff);
+  border: 1px solid var(--ac-grid-border, #babfc7);
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+
+.ac-grid .grid-tool-panel-empty {
+  color: var(--ac-grid-text-secondary, #585d61);
+}
+
+.ac-grid .grid-side-bar-tabs {
+  display: flex;
+  flex-direction: column;
+}
+
+.ac-grid .grid-side-bar-tab {
+  writing-mode: vertical-rl;
+  padding: 12px 6px;
+  font: inherit;
+  color: var(--ac-grid-text-secondary, #585d61);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ac-grid-border, #babfc7);
+  cursor: pointer;
+}
+
+.ac-grid .grid-side-bar-tab[aria-expanded="true"],
+.ac-grid .grid-side-bar-tab:hover {
+  color: var(--ac-grid-text-primary, #181d1f);
+  background-color: var(--ac-grid-bg-hover, #f0f0f0);
+}
+
+.ac-grid .grid-status-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--ac-grid-border, #babfc7);
+  background-color: var(--ac-grid-bg-header, #f8f8f8);
+  color: var(--ac-grid-text-secondary, #585d61);
+  font-variant-numeric: tabular-nums;
+}
+
+.ac-grid .grid-status-value {
+  margin-left: 16px;
+}

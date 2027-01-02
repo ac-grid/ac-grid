@@ -113,6 +113,9 @@ import {
     dropTargetForElements,
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import "./Grid.css";
+import { renderSideBar, type ToolPanelContent } from "./ToolPanels.wsx";
+import type { SideBarDef, StatusBarDef, ToolPanelDef } from "../types/tool-panels";
+import type { GridAggregationName } from "../types/grouping";
 import "./DraggableTableHeader.wsx";
 import "./DraggableTableRow.wsx";
 import "./SortingIndicator.wsx";
@@ -160,6 +163,10 @@ export interface GridProps<TData extends { userId?: string }> extends GridMaster
     autoGroupColumnDef?: ColumnDef<TData, any>;
     /** Pivot column values into columns (RFC-0024). */
     pivotConfig?: GridPivotConfig;
+    /** Side tool panels (RFC-0027). */
+    sideBar?: SideBarDef | boolean;
+    /** Bottom status bar (RFC-0027). */
+    statusBar?: StatusBarDef;
 }
 
 /**
@@ -1308,6 +1315,185 @@ export class Grid extends LightComponent {
             });
     }
 
+    // Tool panels and status bar (RFC-0027)
+    get sideBar(): SideBarDef | boolean | undefined {
+        return this._sideBar ?? undefined;
+    }
+    set sideBar(value: SideBarDef | boolean | undefined) {
+        if ((value ?? null) === this._sideBar) return;
+        this._sideBar = value ?? null;
+        const def = typeof value === "object" ? value : undefined;
+        this.sideBarVisible = !def?.hiddenByDefault;
+        this.activeToolPanel = def?.defaultToolPanel ?? null;
+    }
+    @state private _sideBar: SideBarDef | boolean | null = null;
+    @state private sideBarVisible: boolean = true;
+    @state private activeToolPanel: ToolPanelDef | null = null;
+
+    get statusBar(): StatusBarDef | undefined {
+        return this._statusBar ?? undefined;
+    }
+    set statusBar(value: StatusBarDef | undefined) {
+        this._statusBar = value ?? null;
+    }
+    @state private _statusBar: StatusBarDef | null = null;
+
+    /** Aggregations picked in the tool panel, "" for none. Instance-local like column visibility. */
+    @state private panelAggregations: Record<string, GridAggregationName | ""> = {};
+
+    public setSideBarVisible(visible: boolean): void {
+        this.sideBarVisible = visible;
+    }
+
+    public openToolPanel(panel: ToolPanelDef): void {
+        this.activeToolPanel = panel;
+    }
+
+    public closeToolPanel(): void {
+        this.activeToolPanel = null;
+    }
+
+    private get toolPanels(): ToolPanelDef[] {
+        if (!this._sideBar) return [];
+        return this._sideBar === true ? ["columns", "filters", "aggregation"] : this._sideBar.toolPanels;
+    }
+
+    /** The caller's columns with the tool panel's aggregation choices applied. */
+    private get aggregatedColumns(): ColumnDef<any, any>[] {
+        return this._columns.map((column) => {
+            const choice = this.panelAggregations[resolveColumnId(column) ?? ""];
+            if (choice === undefined) return column;
+            // TanStack picks a sum for an unset function, so "none" has to be a function.
+            return { ...column, aggregationFn: choice || (() => null) };
+        });
+    }
+
+    private setPanelAggregation(columnId: string, value: GridAggregationName | ""): void {
+        this.panelAggregations = { ...this.panelAggregations, [columnId]: value };
+        this.updateTable();
+        this.updateVirtualization();
+        this.rerender();
+    }
+
+    /** The column's aggregation as the panel shows it: a name, "custom" or "" for none. */
+    private aggregationName(column: ColumnDef<any, any>): string {
+        const choice = this.panelAggregations[resolveColumnId(column) ?? ""];
+        const fn = choice ?? (column as { aggregationFn?: unknown }).aggregationFn;
+        return typeof fn === "function" ? "custom" : ((fn as string | undefined) ?? "");
+    }
+
+    private columnLabelById(columnId: string): string {
+        const column = this.table?.getColumn(columnId);
+        return column ? this.columnLabel(column) : columnId;
+    }
+
+    private toolPanelContent(panel: ToolPanelDef): ToolPanelContent {
+        if (panel === "columns") {
+            return {
+                panel,
+                columns: this.columnChooserEntries().map((entry) => {
+                    const { id, label, checked, disabled, action } = entry as Exclude<MenuEntry, "separator">;
+                    return { id: id!, label: label!, checked, disabled, toggle: () => action?.() };
+                }),
+            };
+        }
+        const userColumns = this._columns.flatMap((column) => {
+            const id = resolveColumnId(column);
+            return id && id !== "selection" ? [{ id, column }] : [];
+        });
+        if (panel === "aggregation") {
+            return {
+                panel,
+                columns: userColumns
+                    .filter(({ column }) => column.filterType === "number" || (column as { aggregationFn?: unknown }).aggregationFn)
+                    .map(({ id, column }) => ({
+                        id,
+                        label: this.columnLabelById(id),
+                        value: this.aggregationName(column),
+                        setValue: (value) => this.setPanelAggregation(id, value),
+                    })),
+            };
+        }
+        const filterable = this._filteringConfig?.enabled === false
+            ? []
+            : userColumns.filter(({ column }) => column.enableColumnFilter !== false);
+        return {
+            panel,
+            columns: filterable.map(({ id }) => {
+                const current = this.columnFilters[id] ?? "";
+                return {
+                    id,
+                    label: this.columnLabelById(id),
+                    value: typeof current === "string" ? current : current.value,
+                    setValue: (value: string) => {
+                        const latest = this.columnFilters[id];
+                        this.setColumnFilter(id, latest && typeof latest !== "string" ? { ...latest, value } : value);
+                    },
+                };
+            }),
+        };
+    }
+
+    private renderToolPanels() {
+        const panels = this.toolPanels;
+        if (panels.length === 0 || !this.sideBarVisible) return null;
+        const t = (key: string, fallback: string) => this.i18nManager.t(key, undefined, fallback);
+        const active = this.activeToolPanel && panels.includes(this.activeToolPanel) ? this.activeToolPanel : null;
+        return renderSideBar({
+            panels,
+            labels: {
+                columns: t("grid.sideBar.columns", "Columns"),
+                filters: t("grid.sideBar.filters", "Filters"),
+                aggregation: t("grid.sideBar.aggregation", "Aggregation"),
+            },
+            label: t("grid.sideBar.label", "Tool panels"),
+            noneLabel: t("grid.sideBar.none", "None"),
+            emptyText: t("grid.sideBar.empty", "No columns available"),
+            content: active ? this.toolPanelContent(active) : undefined,
+            onToggle: (panel) => (this.activeToolPanel = this.activeToolPanel === panel ? null : panel),
+        });
+    }
+
+    private renderStatusBar() {
+        const panels = this._statusBar?.statusPanels ?? [];
+        if (panels.length === 0 || !this.table) return null;
+        const t = (key: string, fallback: string) => this.i18nManager.t(key, undefined, fallback);
+        const filteredModel = this.table.getFilteredRowModel();
+        const leafRows = this.treeModel
+            ? filteredModel.flatRows.filter((row) => row.subRows.length === 0)
+            : filteredModel.rows;
+
+        const rowCount = () => {
+            const server = this.isServerPaginationMode;
+            const total = server ? this.getPaginationTotalRows() : this.table!.getCoreRowModel().flatRows.length;
+            const filtered = server ? total : this.treeModel ? filteredModel.flatRows.length : filteredModel.rows.length;
+            const of = filtered === total ? "" : ` ${t("grid.statusBar.of", "of")} ${total}`;
+            return `${t("grid.statusBar.rows", "Rows")}: ${filtered}${of}`;
+        };
+        // Pivot columns already hold aggregates, and aggregating those again is wrong for e.g. avg.
+        // With server pagination only the loaded rows are summarised.
+        const summaries = () => this.isPivotActive ? [] : this._columns.flatMap((column) => {
+            const id = resolveColumnId(column);
+            const name = this.aggregationName(column);
+            const tableColumn = id && name ? this.table!.getColumn(id) : undefined;
+            const aggregate = tableColumn?.getIsVisible() ? tableColumn.getAggregationFn() : undefined;
+            if (!id || !aggregate) return [];
+            const value = aggregate(id, leafRows, leafRows);
+            const text = typeof value === "number" ? value.toLocaleString(this.i18nManager.getLocale(), { maximumFractionDigits: 2 }) : String(value ?? "");
+            return [<span key={id} data-wsx-key={`status-value-${id}`} className="grid-status-value">{`${this.columnLabelById(id)} (${name}): ${text}`}</span>];
+        });
+
+        return (
+            <div className="grid-status-bar">
+                {panels.map((panel) => (
+                    <div key={panel} data-wsx-key={`status-panel-${panel}`} className="grid-status-panel" data-status-panel={panel}>
+                        {panel === "rowCount" ? rowCount() : summaries()}
+                    </div>
+                ))}
+            </div>
+        );
+    }
+
     // Pinning config
     get pinningConfig(): GridPinningConfig | undefined {
         return this._pinningConfigIsSet ? this._pinningConfig : undefined;
@@ -2200,7 +2386,7 @@ export class Grid extends LightComponent {
             this._selectionConfig?.enableCheckbox !== false &&
             this._selectionConfig?.mode !== "single";
         const pivot = this.isPivotActive
-            ? pivotData(this.gridData, this._columns, this.grouping, this._pivotConfig)
+            ? pivotData(this.gridData, this.aggregatedColumns, this.grouping, this._pivotConfig)
             : undefined;
         this.pivotSources = pivot?.sources;
         // Pivot output is already one flat row per group.
@@ -2212,7 +2398,7 @@ export class Grid extends LightComponent {
         const shouldEnableColumnPinning = isPinningEnabled || hasPinnedColumns;
 
         // Add selection column if enabled
-        let tableColumns = pivot?.columns ?? this._columns;
+        let tableColumns = pivot?.columns ?? this.aggregatedColumns;
         const treeGroupColumnId = this._treeData && this._autoGroupColumnDef
             ? (this._autoGroupColumnDef.id ?? "__tree")
             : undefined;
@@ -2970,7 +3156,7 @@ export class Grid extends LightComponent {
 
         return (
             <div
-                className={`ac-grid ${this.className || ""} ${this._themeTransition ? "theme-transition" : ""} ${currentDir === "rtl" ? "rtl" : ""}`}
+                className={`ac-grid ${this.toolPanels.length > 0 && this.sideBarVisible ? "has-side-bar" : ""} ${this.className || ""} ${this._themeTransition ? "theme-transition" : ""} ${currentDir === "rtl" ? "rtl" : ""}`}
                 role="grid"
                 aria-label={this.ariaLabel}
                 aria-description={this.ariaDescription}
@@ -3360,6 +3546,8 @@ export class Grid extends LightComponent {
                         {this.accessibilityAnnouncement}
                     </div>
                 </div>
+                {this.renderToolPanels()}
+                {this.renderStatusBar()}
             </div>
         );
     }

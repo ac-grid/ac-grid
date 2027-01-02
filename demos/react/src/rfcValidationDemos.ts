@@ -38,6 +38,7 @@ export const RFC_VALIDATION_ORDER = [
   "0022",
   "0023",
   "0024",
+  "0027",
   "0029",
   "0030",
   "0047",
@@ -697,6 +698,24 @@ export const RFC_VALIDATION_SPECS: Record<RfcValidationId, RfcValidationSpec> =
         host.parentElement?.appendChild(output);
         show();
       },
+    },
+    "0027": {
+      id: "0027",
+      title: "Tool panels and status bar",
+      multicaIssue: "DEV-29",
+      hint: "右侧面板切换列显示、按列过滤、选择聚合函数；底部状态栏显示行数与聚合摘要。",
+      rowCount: 1000,
+      showGlobalSearch: false,
+      columns: PERSON_COLUMNS.slice(0, 4),
+      buildOptions: (data, columns) => ({
+        data,
+        columns,
+        className: "h-full w-full",
+        filtering: { enabled: true },
+        virtualization: { enabled: true, rowHeight: 35 },
+        sideBar: true,
+        statusBar: { statusPanels: ["rowCount", "aggregation"] },
+      }),
     },
     "0024": {
       id: "0024",
