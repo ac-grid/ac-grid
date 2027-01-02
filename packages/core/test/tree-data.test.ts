@@ -47,6 +47,11 @@ describe("tree data model", () => {
     );
   });
 
+  it("has no id for a row outside the model", () => {
+    const model = createTreeData([{ name: "Ada", path: ["Ada"] }], getPath);
+    expect(model.getRowId({ name: "Ada", path: ["Ada"] })).toBe("");
+  });
+
   it("rejects missing, empty, and duplicate paths", () => {
     expect(() =>
       createTreeData([{ name: "invalid", path: [] }], getPath),
