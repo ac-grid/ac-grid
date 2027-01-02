@@ -1428,10 +1428,24 @@ export class Grid extends LightComponent {
                     setValue: (value: string) => {
                         const latest = this.columnFilters[id];
                         this.setColumnFilter(id, latest && typeof latest !== "string" ? { ...latest, value } : value);
+                        this.refreshWhileTyping();
                     },
                 };
             }),
         };
+    }
+
+    /**
+     * WSX holds the full rerender while a field is focused, and forcing it would swap the input out
+     * mid-word. So refresh what the filter changes in place; the rest follows on blur.
+     */
+    private refreshWhileTyping(): void {
+        this.renderRowWindow();
+        const body = this.getAttachedBody();
+        if (body) body.scrollTop = 0;
+        const bar = this.querySelector(":scope > .ac-grid > .grid-status-bar");
+        const next = this.renderStatusBar();
+        if (bar && next) bar.replaceWith(next);
     }
 
     private renderToolPanels() {
@@ -1450,7 +1464,11 @@ export class Grid extends LightComponent {
             noneLabel: t("grid.sideBar.none", "None"),
             emptyText: t("grid.sideBar.empty", "No columns available"),
             content: active ? this.toolPanelContent(active) : undefined,
-            onToggle: (panel) => (this.activeToolPanel = this.activeToolPanel === panel ? null : panel),
+            onToggle: (panel) => {
+                this.activeToolPanel = this.activeToolPanel === panel ? null : panel;
+                // Releases the rerender WSX held for a focused filter field.
+                (document.activeElement as HTMLElement | null)?.blur();
+            },
         });
     }
 

@@ -297,7 +297,8 @@
 
 .demo-grid-host {
     flex: 1;
-    min-height: 0;
+    /* The RFC nav wraps on narrow screens and would otherwise squeeze the grid to nothing. */
+    min-height: 240px;
     border: 1px solid var(--ac-grid-border, #d5dae3);
     border-radius: 10px;
     overflow: hidden;

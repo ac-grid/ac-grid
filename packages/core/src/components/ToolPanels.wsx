@@ -18,6 +18,7 @@ export type ToolPanelContent =
 const AGGREGATIONS = ["sum", "avg", "count", "min", "max"] as const;
 
 // `data-wsx-force-render`: WSX otherwise holds the grid's rerender until the focused field blurs.
+// The text filter goes without: a forced rerender replaces the input and drops keystrokes.
 function renderPanelBody(content: ToolPanelContent, noneLabel: string) {
     if (content.panel === "columns") {
         return content.columns.map((column) => (
@@ -41,7 +42,6 @@ function renderPanelBody(content: ToolPanelContent, noneLabel: string) {
                 <input
                     type="text"
                     data-wsx-key={`panel-filter-${column.id}`}
-                    data-wsx-force-render
                     value={column.value}
                     onInput={(event: Event) => column.setValue((event.target as HTMLInputElement).value)}
                 />
@@ -98,6 +98,8 @@ export function renderSideBar(props: {
                         className="grid-side-bar-tab"
                         data-panel={panel}
                         aria-expanded={content?.panel === panel ? "true" : "false"}
+                        // Blurring a filter field on mousedown would swap this button out before the click.
+                        onMouseDown={(event: Event) => event.preventDefault()}
                         onClick={() => props.onToggle(panel)}
                     >
                         {props.labels[panel]}
