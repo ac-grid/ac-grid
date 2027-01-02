@@ -348,6 +348,8 @@ export class Grid extends LightComponent {
             const saved = this.readPersistedState();
             if (saved) this.applyGridState(saved);
         }
+        // The first mount does not go through `_rerender`.
+        this.renderedView = this.getDataViewKey();
     }
 
     public getState(): GridState {
@@ -365,6 +367,8 @@ export class Grid extends LightComponent {
 
     public setState(state: GridStatePatch): void {
         this.applyGridState(mergeGridState(this.getState(), state));
+        // An explicit scroll position wins over the jump to the top that a new data view causes.
+        if (state.scrollTop !== undefined) this.renderedView = this.getDataViewKey();
         this.persistGridState();
     }
 
@@ -490,6 +494,7 @@ export class Grid extends LightComponent {
     set data(value: any[]) {
         if (Array.isArray(value) && value !== this._data) {
             this._data = value;
+            this.dataVersion += 1;
             this.gridData = [...value];
             this.updateTable();
             this.updateVirtualization();
@@ -1767,12 +1772,25 @@ export class Grid extends LightComponent {
         }
     }
 
+    /** Bumped by the `data` setter; cell edits and row moves keep the same view. */
+    private dataVersion = 0;
+    private renderedView?: string;
+
+    private getDataViewKey(): string {
+        const { dataVersion, pagination, sorting, columnFilters, globalFilter, grouping } = this;
+        return JSON.stringify([dataVersion, pagination, sorting, columnFilters, globalFilter, grouping]);
+    }
+
     /**
      * A full render builds a new `.grid-body` and swaps it in on the next frame, so the scroll
      * offsets are read from the old body just before the swap and written back just after it.
+     * A different data view (page, sort, filter, grouping, data) starts at the top instead.
      */
     protected _rerender(): void {
         let offsets: { top: number; left: number } | undefined;
+        const view = this.getDataViewKey();
+        const viewChanged = this.renderedView !== undefined && view !== this.renderedView;
+        this.renderedView = view;
         // Queued before super's swap frame, so this runs while the old body is still attached.
         requestAnimationFrame(() => {
             const body = this.getAttachedBody();
@@ -1786,8 +1804,10 @@ export class Grid extends LightComponent {
             // The row window may have moved while the new body was waiting to be swapped in.
             if (body.dataset.virtualRev !== String(this.virtualRevision)) this.renderRowWindow();
             if (!offsets) return;
-            body.scrollTop = offsets.top;
+            body.scrollTop = viewChanged ? 0 : offsets.top;
             body.scrollLeft = offsets.left;
+            // No scroll event follows on a new body, so move the row window here.
+            if (viewChanged) this.updateVirtualization();
         });
     }
 
@@ -2527,15 +2547,21 @@ export class Grid extends LightComponent {
     private renderRowWindow() {
         const body = this.getAttachedBody();
         const focused = body?.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
-        // No body yet, or a field is being typed in: wsx's rerender handles and defers these.
-        if (!body || focused?.matches("input, textarea, select, [contenteditable='true']")) {
+        // Detail nodes are cached and survive a row swap, so typing there need not hold the window back.
+        const inDetail = Array.from(body?.querySelectorAll(":scope > .grid-row-detail") ?? [])
+            .some((detail) => detail.contains(focused));
+        // No body yet, or a cell field is being typed in: wsx's rerender handles and defers these.
+        if (!body || (!inDetail && focused?.matches("input, textarea, select, [contenteditable='true']"))) {
             this.rerender();
             return;
         }
         const focusKey = focused?.getAttribute("data-wsx-key");
         body.replaceChildren(...this.renderBodyRows());
         body.dataset.virtualRev = String(this.virtualRevision);
-        if (focusKey) {
+        if (inDetail) {
+            // Moving the node blurred it; a detail scrolled out of the window stays detached.
+            if (focused!.isConnected) focused!.focus({ preventScroll: true });
+        } else if (focusKey) {
             Array.from(body.querySelectorAll<HTMLElement>("[data-wsx-key]"))
                 .find((el) => el.getAttribute("data-wsx-key") === focusKey)
                 ?.focus({ preventScroll: true });

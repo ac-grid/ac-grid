@@ -1100,3 +1100,55 @@ for (const virtual of [true, false]) {
         await expect.poll(() => viewportGaps(body)).toBe("none");
     });
 }
+
+for (const virtual of [false, true]) {
+    test(`RFC-0006 paging returns to the top (virtual: ${virtual})`, async ({ page }) => {
+        await page.goto("/?rfc=0006");
+        await gridReady(page);
+        const grid = page.locator("wsx-ac-grid").first();
+        if (virtual) {
+            await grid.evaluate((el) => {
+                (el as unknown as { virtualization: unknown }).virtualization = { enabled: true, rowHeight: 33 };
+            });
+            await domQuiet(page);
+        }
+        const body = bodyOf(page);
+        await body.hover();
+        await page.mouse.wheel(0, 300);
+        await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(300);
+
+        await grid.getByTitle(/next page|下一页/i).click();
+        await expect(body.locator(".grid-row").first()).toHaveAttribute("aria-rowindex", "2");
+        await domQuiet(page);
+        expect(await body.evaluate((el) => el.scrollTop)).toBe(0);
+        await expect.poll(() => viewportGaps(body)).toBe("none");
+    });
+}
+
+test("RFC-0021 keeps rendering rows while a detail input has focus", async ({ page }) => {
+    await page.goto("/?rfc=0021");
+    await gridReady(page);
+    const grid = page.locator("wsx-ac-grid").first();
+    await grid.evaluate((el) => {
+        (el as unknown as { detailCellRenderer: unknown }).detailCellRenderer = () => document.createElement("input");
+    });
+    await domQuiet(page);
+    const body = bodyOf(page);
+    await body.locator(".grid-detail-toggle").first().click();
+    const input = grid.locator(".grid-row-detail input");
+    await input.click();
+    await input.pressSequentially("abc");
+    await body.hover();
+
+    // Far enough to move the row window, close enough that the detail stays rendered.
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => viewportGaps(body)).toBe("none");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("abc");
+
+    for (let step = 1; step < 8; step++) {
+        await page.mouse.wheel(0, 300);
+        await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(step * 300);
+        await expect.poll(() => viewportGaps(body)).toBe("none");
+    }
+});
