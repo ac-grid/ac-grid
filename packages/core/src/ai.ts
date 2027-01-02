@@ -140,10 +140,12 @@ function parseSuggestion(grid: AiGrid, input: unknown): AiSuggestion {
   const suggestion: AiSuggestion = {};
   if (sorting !== undefined) {
     if (!Array.isArray(sorting)) fail("sorting must be an array");
-    if (sorting.length > 1 && grid.sortingConfig?.multiColumn === false) fail("only one sort column is allowed");
+    // Copy once and check only the copy: a custom iterator can yield more than `length`.
+    // Array.from also visits holes as undefined, which map would skip and keep.
+    const items: unknown[] = Array.from(sorting);
+    if (items.length > 1 && grid.sortingConfig?.multiColumn === false) fail("only one sort column is allowed");
     const seen = new Set<string>();
-    // Array.from visits holes as undefined, which map would skip and keep.
-    suggestion.sorting = Array.from(sorting, (item) => {
+    suggestion.sorting = items.map((item) => {
       const { id, desc } = asObject(item, ["id", "desc"], "a sort item");
       if (typeof id !== "string" || !columns.get(id)?.sortable) fail(`"${String(id)}" is not sortable`);
       if (seen.has(id)) fail(`"${id}" is sorted twice`);

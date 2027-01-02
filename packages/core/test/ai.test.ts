@@ -189,6 +189,21 @@ describe("applyGridSuggestion", () => {
     expect(single.setState).toHaveBeenCalledTimes(1);
   });
 
+  it.each<[string, { id: string; desc: boolean }[], number]>([
+    ["an empty", [], 2],
+    ["a one-element", [{ id: "name", desc: true }], 1],
+  ])("rejects %s sort list whose iterator yields extra entries", async (_label, sorting, extra) => {
+    sorting[Symbol.iterator] = function* () {
+      for (let index = 0; index < this.length; index++) yield this[index]!;
+      for (const id of ["joined", "stats_age"].slice(0, extra)) yield { id, desc: false };
+    };
+    const grid = makeGrid({ sortingConfig: { multiColumn: false } });
+    expect(() => applyGridSuggestion(grid, { sorting })).toThrow("one sort");
+    await expect(askGrid(grid, "q", provide({ sorting }))).rejects.toThrow("one sort");
+    expect(grid.setState).not.toHaveBeenCalled();
+    expect(grid.getState()).toEqual(DEFAULT_GRID_STATE);
+  });
+
   it("rejects while pivot columns replace the source columns, but not for tree data", () => {
     const sort = { sorting: [{ id: "name", desc: true }] };
     const pivot = makeGrid({ pivotConfig: { pivotMode: true } });
