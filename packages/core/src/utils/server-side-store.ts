@@ -29,6 +29,8 @@ interface Level {
   failed: Set<number>;
   /** Total rows, once the server has told or a short block has shown it. */
   count?: number;
+  /** An empty block past the loaded rows: the total is at most its start. */
+  atMost?: number;
   loadedEnd: number;
 }
 
@@ -97,8 +99,11 @@ export class ServerSideStore<TData extends object = object> {
     const end = Math.min(rows.length - 1, last + this.options.blockSize);
     const root = this.level([]);
     // A page past everything loaded so far, while the total is unknown: ask for it directly.
+    // Once such a block has come back empty, walk forward from the loaded rows to find the end.
     if (first >= rows.length && root.count === undefined) {
-      this.request(root, Math.floor(first / this.options.blockSize));
+      const { blockSize } = this.options;
+      const from = first < (root.atMost ?? Infinity) ? first : root.loadedEnd;
+      this.request(root, Math.floor(from / blockSize));
     }
     for (let i = Math.max(0, first); i <= end; i += 1) {
       const { level, index } = slots[i]!;
@@ -185,9 +190,13 @@ export class ServerSideStore<TData extends object = object> {
         rows.forEach((row, offset) => {
           level.rows[startRow + offset] = row;
         });
-        level.loadedEnd = Math.max(level.loadedEnd, startRow + rows.length);
+        // An empty block after a gap only bounds the total; any other short block ends the rows.
+        const gap = rows.length === 0 && startRow > level.loadedEnd;
+        if (gap) level.atMost = Math.min(startRow, level.atMost ?? startRow);
+        else level.loadedEnd = Math.max(level.loadedEnd, startRow + rows.length);
         if (result.rowCount !== undefined) level.count = result.rowCount;
-        else if (rows.length < blockSize) level.count = startRow + rows.length;
+        else if (rows.length < blockSize && !gap) level.count = startRow + rows.length;
+        if (level.count === undefined && level.loadedEnd >= (level.atMost ?? Infinity)) level.count = level.atMost;
         if (result.pivotResultFields) this.pivotResultFields = result.pivotResultFields;
       });
     const fail = () => settle(() => level.failed.add(block));

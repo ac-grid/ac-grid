@@ -204,10 +204,14 @@ export class Grid extends LightComponent {
     private serverStore?: ServerSideStore<any>;
     private serverQuery = "";
     private serverRowsQueued = false;
+    /** Set while virtualization is on only because the server row model switched it on. */
+    private serverForcedVirtualization = false;
 
     public get rowModelType(): RowModelType { return this._rowModelType; }
     public set rowModelType(value: RowModelType | undefined) {
-        this._rowModelType = value ?? "clientSide";
+        const next = value ?? "clientSide";
+        if (next === this._rowModelType) return;
+        this._rowModelType = next;
         this.resetServerSide();
     }
     public get serverSideDatasource(): IServerSideDatasource<any> | undefined { return this._serverSideDatasource; }
@@ -218,7 +222,9 @@ export class Grid extends LightComponent {
     }
     public get cacheBlockSize(): number { return this._cacheBlockSize; }
     public set cacheBlockSize(value: number | undefined) {
-        this._cacheBlockSize = value && value >= 1 ? Math.floor(value) : 100;
+        const next = value && value >= 1 ? Math.floor(value) : 100;
+        if (next === this._cacheBlockSize) return;
+        this._cacheBlockSize = next;
         this.resetServerSide();
     }
     public get isServerSideGroup(): ((data: any) => boolean) | undefined { return this._isServerSideGroup; }
@@ -234,7 +240,10 @@ export class Grid extends LightComponent {
 
     /** Drops every cached block and loads the visible rows again. */
     public refreshServerSide(): void {
-        this.serverStore?.reset();
+        if (this.serverStore) {
+            this.serverStore.reset();
+            this.pagination = { ...this.pagination, pageIndex: 0 };
+        }
         this.updateTable();
         this.rerender();
         this.updateVirtualization();
@@ -251,6 +260,8 @@ export class Grid extends LightComponent {
     private resetServerSide(): void {
         const wasServerSide = Boolean(this.serverStore);
         this.serverStore = undefined;
+        // Not on the first load, which keeps `initialPageIndex`.
+        if (wasServerSide) this.pagination = { ...this.pagination, pageIndex: 0 };
         if (wasServerSide && !this.isServerSide) this.gridData = [...this._data];
         this.updateTable();
         this.updateVirtualization();
@@ -293,8 +304,11 @@ export class Grid extends LightComponent {
         this.serverQuery = key;
         this.gridData = this.serverStore.rows();
         // Without pages, only virtualization keeps the grid from asking for every row at once.
-        if (!this.isPaginationEnabled && !this._virtualizationConfig.enabled) {
-            this._virtualizationConfig = { ...this._virtualizationConfig, enabled: true };
+        // `paginationConfig` may be set after the datasource, so this is undone when it arrives.
+        const force = !this.isPaginationEnabled && !this._virtualizationConfig.enabled;
+        if (force || (this.serverForcedVirtualization && this.isPaginationEnabled)) {
+            this.serverForcedVirtualization = force;
+            this._virtualizationConfig = { ...this._virtualizationConfig, enabled: force };
             this.virtualizer.updateConfig(this._virtualizationConfig);
         }
         return this.serverStore;
@@ -309,8 +323,10 @@ export class Grid extends LightComponent {
         const first = measured ? start : 0;
         const last = measured ? Math.max(start, end - 1)
             : this.isPaginationEnabled ? this.pagination.pageSize - 1 : 0;
-        // A body without a bounded height measures every row as visible; never ask for all of them at once.
-        this.serverStore.load(pageStart + first, pageStart + Math.min(last, first + Math.max(200, this._cacheBlockSize)));
+        // A page bounds the request by itself. Without pages, a body of unbounded height measures every
+        // row as visible; never ask for all of them at once.
+        const until = this.isPaginationEnabled ? last : Math.min(last, first + Math.max(200, this._cacheBlockSize));
+        this.serverStore.load(pageStart + first, pageStart + until);
     }
 
     /** Responses are applied after the current stack, so a synchronous datasource cannot reenter a render. */
@@ -814,6 +830,7 @@ export class Grid extends LightComponent {
         } else {
             this._virtualizationConfigIsSet = true;
             if (value !== this._virtualizationConfig) {
+                this.serverForcedVirtualization = false;
                 this._virtualizationConfig = value;
                 this.virtualizer.updateConfig(value);
                 this.updateVirtualization();

@@ -143,4 +143,30 @@ describe("ServerSideStore", () => {
     expect(names()).toEqual(["A"]);
     expect(store.info({})).toBeUndefined();
   });
+
+  it("walks back to the real end when a block past it comes back empty", () => {
+    const { store, calls, ranges, names } = setup();
+    store.load(10, 11);
+    calls[0]!.success({ rowData: [] });
+    expect(names()).toEqual(["…"]);
+    store.load(10, 11);
+    calls[1]!.success({ rowData: named("a", "b") });
+    store.load(10, 11);
+    calls[2]!.success({ rowData: named("c") });
+    store.load(10, 11);
+    expect(ranges()).toEqual([[10, 12], [0, 2], [2, 4]]);
+    expect(names()).toEqual(["a", "b", "c"]);
+  });
+
+  it("takes an empty block answered out of order as the end once the rows reach it", () => {
+    const { store, calls, names } = setup();
+    store.load(0, 0);
+    calls[0]!.success({ rowData: named("a", "b") });
+    store.load(0, 2);
+    store.load(4, 4);
+    expect(calls.map((call) => call.request.startRow)).toEqual([0, 2, 4]);
+    calls[2]!.success({ rowData: [] });
+    calls[1]!.success({ rowData: named("c", "d") });
+    expect(names()).toEqual(["a", "b", "c", "d"]);
+  });
 });

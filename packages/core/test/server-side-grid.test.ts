@@ -203,4 +203,46 @@ describe("Grid server-side row model", () => {
     await waitFor(() => expect(rowTexts()).toEqual(["NZ7"]));
     expect(container.querySelector(".grid-header")!.textContent).toContain("2026_sales");
   });
+
+  it("loads the whole of a page larger than the request cap, plus one block ahead", async () => {
+    makeGrid({ cacheBlockSize: 100, pagination: { enabled: true, pageSize: 500 } });
+    const starts = () => calls.map((call) => call.request.startRow);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    calls[0]!.success({ rowData: people(0, 100), rowCount: 1000 });
+    await waitFor(() => expect(starts()).toEqual([0, 100, 200, 300, 400, 500]));
+  });
+
+  it("returns to the first page on refresh and on a new datasource", async () => {
+    const grid = makeGrid({ pagination: { enabled: true, pageSize: 5, initialPageIndex: 2 } });
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+    calls[0]!.success({ rowData: people(0, 5), rowCount: 50 });
+    await settle();
+    expect(grid.getPaginationState().pageIndex).toBe(2);
+
+    grid.refreshServerSide();
+    expect(grid.getPaginationState().pageIndex).toBe(0);
+    calls.at(-1)!.success({ rowData: people(0, 5), rowCount: 50 });
+    await settle();
+
+    grid.setPageIndex(3);
+    grid.cacheBlockSize = 5;
+    grid.rowModelType = "serverSide";
+    expect(grid.getPaginationState().pageIndex).toBe(3);
+
+    grid.serverSideDatasource = { getRows: datasource.getRows };
+    expect(grid.getPaginationState().pageIndex).toBe(0);
+  });
+
+  it("does not leave virtualization on when pagination is set after the datasource", async () => {
+    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(70);
+    const grid = createGrid({ data: [], columns, container } as any) as any;
+    grid.cacheBlockSize = 50;
+    grid.serverSideDatasource = datasource;
+    grid.rowModelType = "serverSide";
+    grid.paginationConfig = { enabled: true, pageSize: 50 };
+    await waitFor(() => expect(calls).toHaveLength(1));
+    calls[0]!.success({ rowData: people(0, 50), rowCount: 50 });
+    await waitFor(() => expect(rowTexts()).toHaveLength(50));
+    height.mockRestore();
+  });
 });
