@@ -2243,8 +2243,11 @@ export class Grid extends LightComponent {
         }
     }
 
-    /** Top spacer, the rows in the virtual window, bottom spacer: the children of `.grid-body`. */
-    private renderBodyRows(): Node[] {
+    /**
+     * Top spacer, the rows in the virtual window, bottom spacer: the children of `.grid-body`.
+     * `focusedDetail` is returned as is, even outside the window: detaching it would blur it.
+     */
+    private renderBodyRows(focusedDetail?: HTMLElement): Node[] {
         const headerGroups = this.table!.getHeaderGroups();
         const allRows = this.getDisplayRows();
         const rowIndexes = new Map(allRows.map((row, index) => [row.id, index]));
@@ -2273,10 +2276,14 @@ export class Grid extends LightComponent {
             }
         }
 
-        return [
-            <div style={`height: ${paddingTop}px`}></div>,
-            ...visibleItems.map(({ type, row }, rowIndex) => {
+        const spacer = (height: number) => <div style={`height: ${height}px`}></div>;
+        const focusedIndex = focusedDetail ? items.findIndex(({ type, row }) =>
+            type === "detail" && focusedDetail.contains(this.detailNodes.get(this.detailKey(row))?.node ?? null)) : -1;
+        const focusedRow = items[focusedIndex]?.row;
+
+        const rows: Node[] = visibleItems.map(({ type, row }, rowIndex) => {
                 if (type === "detail") {
+                    if (row === focusedRow) return focusedDetail!;
                     return this.renderDetailRow(row, itemIndexes.get(row.id)! + headerGroups.length + 2);
                 }
                 const rangeRowIndex = rowIndexes.get(row.id) ?? -1;
@@ -2535,9 +2542,21 @@ export class Grid extends LightComponent {
                         );
                     })}
                 </div>
-            )}),
-            <div style={`height: ${paddingBottom}px`}></div>,
-        ] as unknown as Node[];
+            )}) as unknown as Node[];
+
+        const children = [spacer(paddingTop), ...rows, spacer(paddingBottom)] as unknown as Node[];
+        if (focusedIndex >= 0 && !rows.includes(focusedDetail!)) {
+            // Split the spacer on that side around the detail, keeping its offset and the total height.
+            const { start, end } = this.virtualState.visibleRange;
+            const above = focusedIndex < start;
+            const from = above ? 0 : offsetOf(end);
+            const to = above ? offsetOf(start) : offsetOf(items.length);
+            children.splice(above ? 0 : children.length - 1, 1,
+                spacer(offsetOf(focusedIndex) - from) as unknown as Node,
+                focusedDetail!,
+                spacer(to - offsetOf(focusedIndex + 1)) as unknown as Node);
+        }
+        return children;
     }
 
     /**
@@ -2547,21 +2566,26 @@ export class Grid extends LightComponent {
     private renderRowWindow() {
         const body = this.getAttachedBody();
         const focused = body?.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
-        // Detail nodes are cached and survive a row swap, so typing there need not hold the window back.
-        const inDetail = Array.from(body?.querySelectorAll(":scope > .grid-row-detail") ?? [])
-            .some((detail) => detail.contains(focused));
+        // A focused detail stays in place while rows swap around it, so typing there need not hold the window back.
+        const focusedDetail = Array.from(body?.querySelectorAll<HTMLElement>(":scope > .grid-row-detail") ?? [])
+            .find((detail) => detail.contains(focused));
         // No body yet, or a cell field is being typed in: wsx's rerender handles and defers these.
-        if (!body || (!inDetail && focused?.matches("input, textarea, select, [contenteditable='true']"))) {
+        if (!body || (!focusedDetail && focused?.matches("input, textarea, select, [contenteditable='true']"))) {
             this.rerender();
             return;
         }
         const focusKey = focused?.getAttribute("data-wsx-key");
-        body.replaceChildren(...this.renderBodyRows());
+        const rows = this.renderBodyRows(focusedDetail);
+        const kept = focusedDetail ? rows.indexOf(focusedDetail) : -1;
+        if (kept < 0) {
+            body.replaceChildren(...rows);
+        } else {
+            Array.from(body.childNodes).forEach((child) => child !== focusedDetail && child.remove());
+            focusedDetail!.before(...rows.slice(0, kept));
+            focusedDetail!.after(...rows.slice(kept + 1));
+        }
         body.dataset.virtualRev = String(this.virtualRevision);
-        if (inDetail) {
-            // Moving the node blurred it; a detail scrolled out of the window stays detached.
-            if (focused!.isConnected) focused!.focus({ preventScroll: true });
-        } else if (focusKey) {
+        if (!focusedDetail && focusKey) {
             Array.from(body.querySelectorAll<HTMLElement>("[data-wsx-key]"))
                 .find((el) => el.getAttribute("data-wsx-key") === focusKey)
                 ?.focus({ preventScroll: true });

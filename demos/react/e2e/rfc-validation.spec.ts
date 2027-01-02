@@ -1125,12 +1125,16 @@ for (const virtual of [false, true]) {
     });
 }
 
-test("RFC-0021 keeps rendering rows while a detail input has focus", async ({ page }) => {
+test("RFC-0021 wheel scrolling never blurs a focused detail input", async ({ page }) => {
     await page.goto("/?rfc=0021");
     await gridReady(page);
     const grid = page.locator("wsx-ac-grid").first();
     await grid.evaluate((el) => {
-        (el as unknown as { detailCellRenderer: unknown }).detailCellRenderer = () => document.createElement("input");
+        (el as unknown as { detailCellRenderer: unknown }).detailCellRenderer = () => {
+            const node = document.createElement("input");
+            node.addEventListener("blur", () => (node.dataset.blurs = String(Number(node.dataset.blurs ?? 0) + 1)));
+            return node;
+        };
     });
     await domQuiet(page);
     const body = bodyOf(page);
@@ -1138,17 +1142,37 @@ test("RFC-0021 keeps rendering rows while a detail input has focus", async ({ pa
     const input = grid.locator(".grid-row-detail input");
     await input.click();
     await input.pressSequentially("abc");
+    await input.press("ArrowLeft");
+    const expectUndisturbed = async () => {
+        await expect(input).not.toHaveAttribute("data-blurs");
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue("abc");
+        expect(await input.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([2, 2]);
+    };
     await body.hover();
 
-    // Far enough to move the row window, close enough that the detail stays rendered.
+    // Far enough to move the row window, close enough that the detail stays in it.
+    const windowRevision = () => body.getAttribute("data-virtual-rev");
+    const before = await windowRevision();
     await page.mouse.wheel(0, 300);
+    await expect.poll(windowRevision).not.toBe(before);
     await expect.poll(() => viewportGaps(body)).toBe("none");
-    await expect(input).toBeFocused();
-    await expect(input).toHaveValue("abc");
+    await expectUndisturbed();
 
+    // Well past the row window: the focused detail stays mounted off screen.
     for (let step = 1; step < 8; step++) {
         await page.mouse.wheel(0, 300);
         await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(step * 300);
         await expect.poll(() => viewportGaps(body)).toBe("none");
     }
+    await expectUndisturbed();
+
+    // And back, without the scroll height drifting.
+    const height = await body.evaluate((el) => el.scrollHeight);
+    await page.mouse.wheel(0, -2400);
+    await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(0);
+    await expect.poll(() => viewportGaps(body)).toBe("none");
+    await expect(input).toBeInViewport();
+    await expectUndisturbed();
+    expect(await body.evaluate((el) => el.scrollHeight)).toBe(height);
 });
