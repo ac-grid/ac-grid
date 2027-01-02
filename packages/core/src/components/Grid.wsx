@@ -326,6 +326,7 @@ export class Grid extends LightComponent {
                 style={`height: ${this.getDetailHeight(row)}px`}
                 onKeyDown={stop}
                 onMouseDown={stop}
+                onContextMenu={stop}
                 onCopy={stop}
                 onPaste={stop}
             >

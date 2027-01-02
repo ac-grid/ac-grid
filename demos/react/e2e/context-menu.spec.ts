@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import { expect, test } from "@playwright/test";
 
 import { domQuiet, gridReady } from "./helpers";
@@ -79,6 +81,41 @@ test.describe("RFC-0026 column menu after auto-size (browser)", () => {
             await expectHittable();
             await button.click();
             await expect(page.getByRole("menuitem", { name: "Auto-size this column" })).toBeVisible();
+        });
+    }
+});
+
+test.describe("RFC-0026 context menu in a master-detail sub-grid (browser)", () => {
+    for (const collide of [false, true]) {
+        const ids = collide ? "a parent row's userId" : "its own userId";
+        test(`a child row with ${ids} opens only the child menu`, async ({ page }) => {
+            await page.goto("/?rfc=0021");
+            await gridReady(page);
+            const toggle = page.getByRole("button", { name: "Expand row details" }).first();
+            const parentId = await toggle
+                .locator("xpath=ancestor::*[@data-row-id][1]")
+                .getAttribute("data-row-id");
+            await toggle.click();
+            const child = page.locator(".grid-detail-content > *");
+            await expect(child.locator(".grid-body .grid-cell").first()).toBeVisible();
+            if (collide) {
+                await child.evaluate((grid, userId) => {
+                    (grid as unknown as { data: unknown[] }).data = [{ userId, order: "Child order", total: 7 }];
+                }, parentId);
+                await expect(child.locator(`.grid-cell[data-row-id="${parentId}"]`).first()).toBeVisible();
+            }
+            await domQuiet(page);
+
+            await child.locator('.grid-body .grid-cell[data-column-id="order"]').first().click({ button: "right" });
+            await expect(page.locator("ac-grid-menu")).toHaveCount(1);
+
+            const download = page.waitForEvent("download");
+            await page.getByRole("menuitem", { name: "Export CSV" }).click();
+            const csv = await readFile(await (await download).path(), "utf8");
+            expect(csv).toContain("Order");
+            expect(csv).toContain("Total");
+            expect(csv).not.toContain("First Name");
+            if (collide) expect(csv).toContain("Child order");
         });
     }
 });
