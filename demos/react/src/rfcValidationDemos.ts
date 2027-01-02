@@ -38,6 +38,7 @@ export const RFC_VALIDATION_ORDER = [
   "0022",
   "0023",
   "0024",
+  "0025",
   "0027",
   "0029",
   "0030",
@@ -377,6 +378,18 @@ export const RFC_VALIDATION_SPECS: Record<RfcValidationId, RfcValidationSpec> =
         const btn = document.createElement("button");
         btn.textContent = "Export CSV";
         btn.onclick = () => grid.exportToCSV({ fileName: "test.csv" });
+        grid.parentElement?.appendChild(btn);
+      },
+    },
+    "0025": {
+      id: "0025", title: "Excel export", multicaIssue: "DEV-28",
+      hint: "Download the grid as an Excel workbook.", rowCount: 10, showGlobalSearch: false,
+      columns: PERSON_COLUMNS.slice(0, 4),
+      buildOptions: (data, columns) => ({ data, columns, className: "h-full w-full" }),
+      afterMount: (grid) => {
+        const btn = document.createElement("button");
+        btn.textContent = "Export Excel";
+        btn.onclick = () => { void (grid as typeof grid & { exportDataAsExcel: () => Promise<void> }).exportDataAsExcel(); };
         grid.parentElement?.appendChild(btn);
       },
     },

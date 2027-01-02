@@ -52,7 +52,8 @@ import type { CellRange, GridRangeSelectionConfig } from "../types/range-selecti
 import type { RangeChartData } from "../types/range-chart";
 import type { GridPinningConfig } from "../types/pinning";
 import type { GridEditingConfig } from "../types/editing";
-import type { ExportOptions } from "../types/export";
+import type { ExportOptions, ExcelExportParams } from "../types/export";
+import { exportExcel } from "../utils/excel";
 import type { GridGroupingConfig } from "../types/grouping";
 import type { GridI18nConfig } from "../types/i18n";
 import { I18nManager, defaultI18nManager } from "../i18n/manager";
@@ -2065,6 +2066,17 @@ export class Grid extends LightComponent {
 
     public getSelectedRowIds() {
         return Object.keys(this.rowSelection);
+    }
+
+    public async exportDataAsExcel(options: ExcelExportParams = {}): Promise<void> {
+        const columns = (this.table?.getAllColumns() || [])
+            .filter(col => !options.columns || options.columns.includes(col.id))
+            .map(col => ({ id: col.id, header: typeof col.columnDef.header === 'string' ? col.columnDef.header : col.id }));
+        const rows = options.exportMode === 'selected' ? this.getSelectedRows()
+            : options.exportMode === 'visible' ? this.table?.getRowModel().rows || []
+            : this.table?.getCoreRowModel().rows || [];
+        const data = rows.map(row => Object.fromEntries(columns.map(col => [col.id, row.getValue(col.id)])));
+        await exportExcel(data, columns, options);
     }
 
     public exportToCSV(options: ExportOptions = {}) {

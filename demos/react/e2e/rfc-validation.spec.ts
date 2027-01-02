@@ -1,3 +1,4 @@
+import ExcelJS from "exceljs";
 import { readFile } from "node:fs/promises";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -1363,4 +1364,18 @@ test.describe("RFC-0027 tool panels and status bar", () => {
         expect(sideBox.x).toBeGreaterThanOrEqual(bodyBox.x + bodyBox.width - 1);
         expect(before!.y).toBeGreaterThanOrEqual(bodyBox.y + bodyBox.height - 1);
     });
+});
+
+
+test("RFC-0025 downloads a readable Excel workbook", async ({ page }) => {
+    await page.goto("/?rfc=0025");
+    await gridReady(page);
+    const firstName = await page.locator('.grid-row .grid-cell[data-column-id="firstName"]').first().innerText();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export Excel" }).click()]);
+    expect(download.suggestedFilename()).toBe("export.xlsx");
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile((await download.path())!);
+    expect(workbook.worksheets[0].name).toBe("Sheet1");
+    expect(workbook.worksheets[0].getCell("A1").value).toBe("First Name");
+    expect(workbook.worksheets[0].getCell("A2").value).toBe(firstName);
 });
