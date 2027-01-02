@@ -6,6 +6,7 @@ import {
   createGrid,
   type CreateGridOptions,
   type ExportOptions,
+  type GridElement,
   zhCN,
 } from "@ac-grid/core";
 import { setupIntegratedCharts, type ChartSpec, type GridChartHost } from "@ac-grid/charts";
@@ -52,7 +53,7 @@ export type RfcValidationId = (typeof RFC_VALIDATION_ORDER)[number];
 
 export const DEFAULT_RFC_ID: RfcValidationId = "0003";
 
-export type GridHostElement = HTMLElement & {
+export type GridHostElement = GridElement & {
   exportToCSV: (options?: ExportOptions) => void;
   setGlobalFilter?: (value: string) => void;
   clearFilters?: () => void;
@@ -389,7 +390,7 @@ export const RFC_VALIDATION_SPECS: Record<RfcValidationId, RfcValidationSpec> =
       afterMount: (grid) => {
         const btn = document.createElement("button");
         btn.textContent = "Export Excel";
-        btn.onclick = () => { void (grid as typeof grid & { exportDataAsExcel: () => Promise<void> }).exportDataAsExcel(); };
+        btn.onclick = () => { void grid.exportDataAsExcel(); };
         grid.parentElement?.appendChild(btn);
       },
     },

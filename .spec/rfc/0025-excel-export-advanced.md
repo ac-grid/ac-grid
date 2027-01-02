@@ -22,6 +22,7 @@
 
 - ❌ Excel 导入
 - ❌ 宏/VBA
+- Pivoted or grouped row data reshaping for export.
 
 ## API 设计
 

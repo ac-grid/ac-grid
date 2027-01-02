@@ -44,15 +44,40 @@ describe('Grid API Excel export options', () => {
     };
 
     expect(await workbookRows()).toEqual([
-      ['selection', 'Name', 'City', 'Score'], [undefined, 'Ada', 'London', 10], [undefined, 'Bea', 'Paris', 20], [undefined, 'Cal', 'Rome', 30],
+      ['Name', 'City', 'Score'], ['Ada', 'London', 10], ['Bea', 'Paris', 20], ['Cal', 'Rome', 30],
     ]);
     expect(await workbookRows({ exportMode: 'selected' })).toEqual([
-      ['selection', 'Name', 'City', 'Score'], [undefined, 'Bea', 'Paris', 20],
+      ['Name', 'City', 'Score'], ['Bea', 'Paris', 20],
     ]);
     expect(await workbookRows({ exportMode: 'visible', columns: ['score', 'name'] })).toEqual([
       ['Name', 'Score'], ['Ada', 10], ['Bea', 20],
     ]);
+    grid.setState({ columnOrder: ['score', 'city', 'name'] });
+    expect(await workbookRows({ columns: ['name', 'score'] })).toEqual([
+      ['Score', 'Name'], [10, 'Ada'], [20, 'Bea'], [30, 'Cal'],
+    ]);
     grid.deselectAll();
     expect(await workbookRows({ exportMode: 'selected', columns: ['city'] })).toEqual([['City']]);
+  });
+
+  it('exports leaf columns under grouped headers', async () => {
+    const grid = createGrid({
+      container: document.body,
+      data: [{ a: 'x', b: 1 }],
+      columns: [{ header: 'Group', columns: [{ accessorKey: 'a', header: 'A' }, { accessorKey: 'b', header: 'B' }] }],
+    });
+    let blob: Blob | undefined;
+    vi.stubGlobal('URL', { createObjectURL: vi.fn((value: Blob) => { blob = value; return 'blob:test'; }), revokeObjectURL: vi.fn() });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await grid.exportDataAsExcel();
+    const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.onerror = reject;
+      reader.readAsArrayBuffer(blob!);
+    });
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as never);
+    expect(workbook.worksheets[0].getSheetValues().slice(1).map(row => (row as unknown[]).slice(1))).toEqual([['A', 'B'], ['x', 1]]);
   });
 });
