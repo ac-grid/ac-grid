@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { domQuiet, gridReady } from "./helpers";
 
@@ -1004,3 +1004,294 @@ test("RFC-0020 renders a three-level tree, toggles expand/collapse, and indents 
     await expect(rows).toHaveCount(2);
     expect(await rowIds()).toEqual(['tree:["Engineering"]', 'tree:["Sales"]']);
 });
+
+test("RFC-0021 expands a sub-grid under its master row and keeps virtual scroll height", async ({ page }) => {
+    await page.goto("/?rfc=0021");
+    await gridReady(page);
+
+    const grid = page.locator("wsx-ac-grid").first();
+    const body = grid.locator(":scope > .ac-grid > .grid-container > .grid-body");
+    const details = grid.locator(".grid-row-detail");
+    const scrollHeight = () => body.evaluate((el) => el.scrollHeight);
+    const before = await scrollHeight();
+    expect(before).toBeGreaterThan(200 * 30);
+
+    const masterId = await body.locator(".grid-row:has(.grid-detail-toggle)").first().getAttribute("data-row-id");
+    const master = body.locator(`:scope > .grid-row[data-row-id='${masterId}']`);
+    await master.locator(".grid-detail-toggle").click();
+    await expect(details).toHaveCount(1);
+    await expect(details).toContainText("Order 1 of");
+    expect(await master.evaluate((el) => el.nextElementSibling?.className)).toBe("grid-row-detail");
+    await expect.poll(scrollHeight).toBe(before + 150);
+
+    // Sorting rebuilds the rows; the sub-grid stays with its master and is not duplicated.
+    await grid.getByRole("columnheader", { name: "First Name" }).first().click();
+    await body.evaluate((el) => (el.scrollTop = 0));
+    await expect(grid.locator("wsx-ac-grid > .ac-grid")).toHaveCount(await grid.locator("wsx-ac-grid").count());
+
+    await expect(async () => {
+        await body.evaluate((el) => (el.scrollTop = el.scrollHeight));
+        // 200 rows, one header row and the expanded detail, if its master is not below the fold.
+        await expect(body.locator(".grid-row").last()).toHaveAttribute("aria-rowindex", "202", { timeout: 500 });
+    }).toPass();
+});
+
+const bodyOf = (page: Page) =>
+    page.locator("wsx-ac-grid").first().locator(":scope > .ac-grid > .grid-container > .grid-body");
+
+/** Rows painted in the viewport must cover it from top to bottom with consecutive aria-rowindex. */
+const viewportGaps = (body: Locator) =>
+    body.evaluate((el) => {
+        const view = el.getBoundingClientRect();
+        const bottom = view.top + el.clientHeight;
+        const rows = [...el.querySelectorAll(":scope > .grid-row, :scope > .grid-row-detail")]
+            .map((row) => ({ rect: row.getBoundingClientRect(), index: Number(row.getAttribute("aria-rowindex")) }))
+            .filter(({ rect }) => rect.bottom > view.top && rect.top < bottom);
+        if (rows.length === 0) return "no rows in view";
+        if (rows[0].rect.top > view.top + 1) return `blank top ${rows[0].rect.top - view.top}px`;
+        if (rows.at(-1)!.rect.bottom < bottom - 1) return `blank bottom ${bottom - rows.at(-1)!.rect.bottom}px`;
+        const broken = rows.findIndex((row, i) => i > 0 && row.index !== rows[i - 1].index + 1);
+        return broken < 0 ? "none" : `rowindex ${rows[broken - 1].index} then ${rows[broken].index}`;
+    });
+
+for (const rfc of ["0005", "0021"]) {
+    test(`RFC-${rfc} keeps scrolling down under the mouse wheel`, async ({ page }) => {
+        await page.goto(`/?rfc=${rfc}`);
+        await gridReady(page);
+        const body = bodyOf(page);
+        await body.hover();
+
+        let previous = 0;
+        for (let step = 0; step < 8; step++) {
+            await page.mouse.wheel(0, 300);
+            await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(previous + 200);
+            previous = await body.evaluate((el) => el.scrollTop);
+            await expect.poll(() => viewportGaps(body)).toBe("none");
+        }
+    });
+}
+
+for (const virtual of [true, false]) {
+    test(`RFC-0021 expanding after scrolling keeps the position (virtual: ${virtual})`, async ({ page }) => {
+        await page.goto("/?rfc=0021");
+        await gridReady(page);
+        const grid = page.locator("wsx-ac-grid").first();
+        if (!virtual) {
+            await grid.evaluate((el) => {
+                (el as unknown as { virtualization: unknown }).virtualization = { enabled: false, rowHeight: 33 };
+            });
+        }
+        const body = bodyOf(page);
+        await body.hover();
+        await page.mouse.wheel(0, 500);
+        await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(500);
+        await expect.poll(() => viewportGaps(body)).toBe("none");
+
+        // A toggle well inside the viewport, so the click itself does not scroll.
+        const view = (await body.boundingBox())!;
+        const toggles = body.locator(":scope > .grid-row .grid-detail-toggle");
+        const boxes = await Promise.all((await toggles.all()).map((toggle) => toggle.boundingBox()));
+        const target = boxes.find((box) => box!.y > view.y + 60)!;
+        await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2);
+
+        await expect(grid.locator(".grid-row-detail")).toHaveCount(1);
+        await expect(grid.locator(".grid-row-detail")).toBeInViewport();
+        await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(500);
+        await expect.poll(() => viewportGaps(body)).toBe("none");
+    });
+}
+
+for (const virtual of [false, true]) {
+    test(`RFC-0006 paging returns to the top (virtual: ${virtual})`, async ({ page }) => {
+        await page.goto("/?rfc=0006");
+        await gridReady(page);
+        const grid = page.locator("wsx-ac-grid").first();
+        if (virtual) {
+            await grid.evaluate((el) => {
+                (el as unknown as { virtualization: unknown }).virtualization = { enabled: true, rowHeight: 33 };
+            });
+            await domQuiet(page);
+        }
+        const body = bodyOf(page);
+        await body.hover();
+        await page.mouse.wheel(0, 300);
+        await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(300);
+
+        await grid.getByTitle(/next page|下一页/i).click();
+        await expect(body.locator(".grid-row").first()).toHaveAttribute("aria-rowindex", "2");
+        await domQuiet(page);
+        expect(await body.evaluate((el) => el.scrollTop)).toBe(0);
+        await expect.poll(() => viewportGaps(body)).toBe("none");
+    });
+}
+
+test("RFC-0021 wheel scrolling never blurs a focused detail input", async ({ page }) => {
+    await page.goto("/?rfc=0021");
+    await gridReady(page);
+    const grid = page.locator("wsx-ac-grid").first();
+    await grid.evaluate((el) => {
+        (el as unknown as { detailCellRenderer: unknown }).detailCellRenderer = () => {
+            const node = document.createElement("input");
+            node.addEventListener("blur", () => (node.dataset.blurs = String(Number(node.dataset.blurs ?? 0) + 1)));
+            return node;
+        };
+    });
+    await domQuiet(page);
+    const body = bodyOf(page);
+    await body.locator(".grid-detail-toggle").first().click();
+    const input = grid.locator(".grid-row-detail input");
+    await input.click();
+    await input.pressSequentially("abc");
+    await input.press("ArrowLeft");
+    const expectUndisturbed = async () => {
+        await expect(input).not.toHaveAttribute("data-blurs");
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue("abc");
+        expect(await input.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([2, 2]);
+    };
+    await body.hover();
+
+    // Far enough to move the row window, close enough that the detail stays in it.
+    const windowRevision = () => body.getAttribute("data-virtual-rev");
+    const before = await windowRevision();
+    await page.mouse.wheel(0, 300);
+    await expect.poll(windowRevision).not.toBe(before);
+    await expect.poll(() => viewportGaps(body)).toBe("none");
+    await expectUndisturbed();
+
+    // Well past the row window: the focused detail stays mounted off screen.
+    for (let step = 1; step < 8; step++) {
+        await page.mouse.wheel(0, 300);
+        await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(step * 300);
+        await expect.poll(() => viewportGaps(body)).toBe("none");
+    }
+    await expectUndisturbed();
+
+    // And back, without the scroll height drifting.
+    const height = await body.evaluate((el) => el.scrollHeight);
+    await page.mouse.wheel(0, -2400);
+    await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(0);
+    await expect.poll(() => viewportGaps(body)).toBe("none");
+    await expect(input).toBeInViewport();
+    await expectUndisturbed();
+    expect(await body.evaluate((el) => el.scrollHeight)).toBe(height);
+});
+
+const viewChanges = [
+    { name: "sorting", apply: (el: any) => el.setState({ sorting: [{ id: "firstName", desc: false }] }), ariaSort: "ascending" },
+    { name: "global filter", apply: (el: any) => el.setState({ globalFilter: "a" }), ariaSort: "none" },
+    { name: "data replacement", apply: (el: any) => (el.data = [...(window as any).records].reverse()), ariaSort: "none" },
+];
+
+for (const { name, apply, ariaSort } of viewChanges) {
+    test(`RFC-0021 ${name} applies while a detail input is focused`, async ({ page }) => {
+        await page.goto("/?rfc=0021");
+        await gridReady(page);
+        const grid = page.locator("wsx-ac-grid").first();
+        await grid.evaluate((el) => {
+            const host = el as any;
+            host.detailCellRenderer = () => document.createElement("input");
+            // Plain records the test can hand back later; the `data` getter returns reactive proxies.
+            (window as any).records = host.data.map((record: object) => ({ ...record }));
+            host.data = (window as any).records;
+        });
+        await domQuiet(page);
+        const body = bodyOf(page);
+        const master = body.locator(":scope > .grid-row:has(.grid-detail-toggle)").first();
+        await master.locator(".grid-detail-toggle").click();
+        const input = grid.locator(".grid-row-detail input");
+        await input.click();
+        await input.pressSequentially("abc");
+        await input.press("ArrowLeft");
+        await body.hover();
+        await page.mouse.wheel(0, 2000);
+        await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(2000);
+
+        await grid.evaluate(apply);
+        await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(0);
+        await domQuiet(page);
+        await expect(grid.getByRole("columnheader", { name: "First Name" }).first()).toHaveAttribute("aria-sort", ariaSort);
+        await expect.poll(() => viewportGaps(body)).toBe("none");
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue("abc");
+        expect(await input.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([2, 2]);
+
+        // The detail sits under its master, indexed right after it.
+        await input.scrollIntoViewIfNeeded();
+        await expect.poll(() => viewportGaps(body)).toBe("none");
+        const placement = await input.evaluate((el) => {
+            const detail = el.closest(".grid-row-detail")!;
+            const previous = detail.previousElementSibling!;
+            return {
+                masterExpanded: previous.querySelector(".grid-detail-toggle")?.getAttribute("aria-expanded"),
+                indexStep: Number(detail.getAttribute("aria-rowindex")) - Number(previous.getAttribute("aria-rowindex")),
+            };
+        });
+        expect(placement).toEqual({ masterExpanded: "true", indexStep: 1 });
+    });
+}
+
+test("RFC-0021 new records apply while a detail input is focused", async ({ page }) => {
+    await page.goto("/?rfc=0021");
+    await gridReady(page);
+    const grid = page.locator("wsx-ac-grid").first();
+    await grid.evaluate((el) => {
+        (el as any).detailCellRenderer = ({ data }: any) =>
+            Object.assign(document.createElement("input"), { placeholder: data.firstName });
+    });
+    await domQuiet(page);
+    const body = bodyOf(page);
+    await body.locator(".grid-detail-toggle").first().click();
+    const input = grid.locator(".grid-row-detail input");
+    await input.click();
+
+    await grid.evaluate((el: any) => (el.data = el.data.map((record: any) => ({ ...record, firstName: "Renamed" }))));
+    // The replaced record gets a freshly rendered detail under its master.
+    await expect(input).toHaveAttribute("placeholder", "Renamed");
+    await expect(body.locator(":scope > .grid-row").first()).toContainText("Renamed");
+    await expect.poll(() => viewportGaps(body)).toBe("none");
+});
+
+const caretChanges = [
+    // Each call is a new view: the sort direction flips, and the data array is a new one with the same records.
+    { name: "sorting", apply: (el: any) => el.setState({ sorting: [{ id: "firstName", desc: el.getState().sorting[0]?.desc === false }] }) },
+    { name: "same-record data replacement", apply: (el: any) => (el.data = [...(window as any).records]) },
+];
+
+for (const { name, apply } of caretChanges) {
+    test(`RFC-0021 ${name} keeps the caret and selection in a contenteditable detail`, async ({ page }) => {
+        await page.goto("/?rfc=0021");
+        await gridReady(page);
+        const grid = page.locator("wsx-ac-grid").first();
+        await grid.evaluate((el) => {
+            const host = el as any;
+            host.detailCellRenderer = () =>
+                Object.assign(document.createElement("div"), { className: "note", contentEditable: "true" });
+            (window as any).records = host.data.map((record: object) => ({ ...record }));
+            host.data = (window as any).records;
+        });
+        await domQuiet(page);
+        await bodyOf(page).locator(".grid-detail-toggle").first().click();
+        const note = grid.locator(".grid-row-detail .note");
+        await note.click();
+        await note.pressSequentially("abc");
+        await note.press("ArrowLeft");
+
+        await grid.evaluate(apply);
+        await domQuiet(page);
+        await expect(note).toBeFocused();
+        await page.keyboard.type("Z");
+        await expect(note).toHaveText("abZc");
+
+        // A backward range: anchored after "Z", extended left over "bZ".
+        await page.keyboard.press("Shift+ArrowLeft");
+        await page.keyboard.press("Shift+ArrowLeft");
+        await grid.evaluate(apply);
+        await domQuiet(page);
+        await expect(note).toBeFocused();
+        expect(await page.evaluate(() => {
+            const { anchorOffset, focusOffset } = getSelection()!;
+            return [anchorOffset, focusOffset, getSelection()!.toString()];
+        })).toEqual([3, 1, "bZ"]);
+    });
+}

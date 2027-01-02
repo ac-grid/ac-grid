@@ -3,6 +3,7 @@ import {
   AGGREGATION_FN_COUNT,
   AGGREGATION_FN_SUM,
   type ColumnDef,
+  createGrid,
   type CreateGridOptions,
   type ExportOptions,
   zhCN,
@@ -33,6 +34,7 @@ export const RFC_VALIDATION_ORDER = [
   "0018",
   "0019",
   "0020",
+  "0021",
   "0022",
   "0023",
   "0029",
@@ -574,6 +576,41 @@ export const RFC_VALIDATION_SPECS: Record<RfcValidationId, RfcValidationSpec> =
           id: "org",
           header: "Organization",
           size: 220,
+        },
+      }),
+    },
+    "0021": {
+      id: "0021",
+      title: "Master/Detail",
+      multicaIssue: "DEV-23",
+      hint: "展开主行查看子表格；仅 single 状态的行没有展开按钮。",
+      rowCount: 200,
+      showGlobalSearch: false,
+      columns: PERSON_COLUMNS.slice(0, 4),
+      buildOptions: (data, columns) => ({
+        data,
+        columns,
+        className: "h-full w-full",
+        virtualization: { enabled: true, rowHeight: 33 },
+        masterDetail: true,
+        isRowMaster: (person) => person.status !== "single",
+        detailRowHeight: 150,
+        detailCellRenderer: ({ data: person }) => {
+          const detail = createGrid({
+            data: [1, 2].map((order) => ({
+              userId: `${person.userId}-${order}`,
+              order: `Order ${order} of ${person.firstName}`,
+              total: person.visits + order,
+            })),
+            columns: [
+              { accessorKey: "order", header: "Order", size: 260 },
+              { accessorKey: "total", header: "Total", size: 120 },
+            ],
+            ariaLabel: `Orders of ${person.firstName}`,
+          });
+          detail.style.display = "block";
+          detail.style.height = "100%";
+          return detail;
         },
       }),
     },

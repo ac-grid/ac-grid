@@ -161,6 +161,38 @@
   user-select: none;
 }
 
+/* Master/Detail (RFC-0021) */
+.ac-grid .grid-detail-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ac-grid .grid-detail-toggle {
+  flex: none;
+  width: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ac-grid-text-secondary, #585d61);
+  cursor: pointer;
+}
+
+.ac-grid .grid-row-detail {
+  box-sizing: border-box;
+  position: sticky;
+  left: 0;
+  overflow: auto;
+  border-bottom: 1px solid var(--ac-grid-border, #dde2eb);
+  background-color: var(--ac-grid-bg-cell, #ffffff);
+}
+
+.ac-grid .grid-detail-content {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 8px 12px 8px 32px;
+}
+
 /* Cells */
 .ac-grid .grid-cell {
   padding: 0 12px;

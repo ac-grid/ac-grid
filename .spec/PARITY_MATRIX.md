@@ -103,7 +103,7 @@
 | 功能                     | AG Grid    | AC Grid | RFC                                               | 版本   |
 | ------------------------ | ---------- | ------- | ------------------------------------------------- | ------ |
 | 树形数据                 | Enterprise | ✅      | [0020](rfc/completed/0020-tree-data.md)                       | v1.1.0 |
-| 主从表格 (Master/Detail) | Enterprise | 📝      | [0021](./rfc/0021-master-detail.md)                   | v1.1.0 |
+| 主从表格 (Master/Detail) | Enterprise | ✅      | [0021](rfc/completed/0021-master-detail.md)           | v1.1.0 |
 | 范围选择                 | Enterprise | ✅      | [0022](./rfc/completed/0022-range-selection.md)       | v1.1.0 |
 | 剪贴板操作               | Enterprise | ✅      | [0023](./rfc/completed/0023-clipboard-operations.md) | v1.1.0 |
 | 透视模式 (Pivot)         | Enterprise | 📝      | [0024](./rfc/0024-pivot-mode.md)                      | v1.2.0 |
@@ -153,9 +153,9 @@
 | ------------------- | ------ | ------ | ------ | ------ |
 | Phase 0             | 2      | 2      | 0      | 0      |
 | Phase 1 (0002–0019) | 18     | 11     | 0      | 7      |
-| Phase 2 (0020–0029) | 10     | 4      | 0      | 6      |
+| Phase 2 (0020–0029) | 10     | 5      | 0      | 5      |
 | Phase 3 (0030–0032) | 3      | 1      | 0      | 2      |
-| **合计**            | **33** | **18** | **0**  | **15** |
+| **合计**            | **33** | **19** | **0**  | **14** |
 
 ---
 

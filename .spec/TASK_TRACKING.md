@@ -84,7 +84,6 @@
 ## Active
 
 - [ ] Track RFC 0016: Theme system architecture (RFC 0016)
-- [ ] Track RFC 0021: Master/detail (RFC 0021)
 - [ ] Track RFC 0024: Pivot mode (RFC 0024)
 - [ ] Track RFC 0025: Advanced Excel export (RFC 0025)
 - [ ] Track RFC 0026: Context and column menus (RFC 0026)
@@ -108,7 +107,6 @@
   - [ ] Implement RFC 0052: 已实现功能的使用指南 (child of 0050) (RFC 0052)
   - [ ] Implement RFC 0053: 根 README 与文档索引更新 (child of 0050) (RFC 0053)
 - [ ] Implement RFC 0059: CI quality gates for pull requests (RFC 0059)
-
 
 ## Done
 - [x] Track RFC 0002: Sorting (RFC 0002)
@@ -153,3 +151,5 @@
 - [x] Track RFC 0033: E2E test infrastructure (RFC 0033)
 - [x] Track RFC 0035: RFC-0010 E2E coverage (RFC 0035)
 - [x] Track RFC 0020: Tree data (RFC 0020)
+- [x] Track RFC 0021: Master/detail (RFC 0021)
+

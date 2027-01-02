@@ -23,10 +23,11 @@ import type { GridRangeSelectionConfig } from "../types/range-selection";
 import type { GridChartThemeOverrides, GridElement } from "../types/range-chart";
 import type { KeyboardNavigationMode } from "./keyboard-navigation";
 import type { GridStatePersistence } from "../types/grid-state";
+import type { GridMasterDetailOptions } from "../types/master-detail";
 import type { TreeDataPath } from "./tree-data";
 import type { GetContextMenuItems, GetMainMenuItems } from "../types/menu";
 
-export interface CreateGridOptions<TData extends { userId?: string }> {
+export interface CreateGridOptions<TData extends { userId?: string }> extends GridMasterDetailOptions<TData> {
   /**
    * 数据源
    */
@@ -243,6 +244,10 @@ export function createGrid<TData extends { userId?: string }>(
   }
   if (options.treeData !== undefined) {
     gridElement.treeData = options.treeData;
+  }
+
+  for (const key of ["isRowMaster", "detailRowHeight", "detailExpandMode", "detailCellRenderer", "masterDetail"] as const) {
+    if (options[key] !== undefined) gridElement[key] = options[key];
   }
 
   if (clipboard) {
