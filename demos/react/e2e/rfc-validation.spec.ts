@@ -1176,3 +1176,78 @@ test("RFC-0021 wheel scrolling never blurs a focused detail input", async ({ pag
     await expectUndisturbed();
     expect(await body.evaluate((el) => el.scrollHeight)).toBe(height);
 });
+
+const viewChanges = [
+    { name: "sorting", apply: (el: any) => el.setState({ sorting: [{ id: "firstName", desc: false }] }), ariaSort: "ascending" },
+    { name: "global filter", apply: (el: any) => el.setState({ globalFilter: "a" }), ariaSort: "none" },
+    { name: "data replacement", apply: (el: any) => (el.data = [...(window as any).records].reverse()), ariaSort: "none" },
+];
+
+for (const { name, apply, ariaSort } of viewChanges) {
+    test(`RFC-0021 ${name} applies while a detail input is focused`, async ({ page }) => {
+        await page.goto("/?rfc=0021");
+        await gridReady(page);
+        const grid = page.locator("wsx-ac-grid").first();
+        await grid.evaluate((el) => {
+            const host = el as any;
+            host.detailCellRenderer = () => document.createElement("input");
+            // Plain records the test can hand back later; the `data` getter returns reactive proxies.
+            (window as any).records = host.data.map((record: object) => ({ ...record }));
+            host.data = (window as any).records;
+        });
+        await domQuiet(page);
+        const body = bodyOf(page);
+        const master = body.locator(":scope > .grid-row:has(.grid-detail-toggle)").first();
+        await master.locator(".grid-detail-toggle").click();
+        const input = grid.locator(".grid-row-detail input");
+        await input.click();
+        await input.pressSequentially("abc");
+        await input.press("ArrowLeft");
+        await body.hover();
+        await page.mouse.wheel(0, 2000);
+        await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(2000);
+
+        await grid.evaluate(apply);
+        await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(0);
+        await domQuiet(page);
+        await expect(grid.getByRole("columnheader", { name: "First Name" }).first()).toHaveAttribute("aria-sort", ariaSort);
+        await expect.poll(() => viewportGaps(body)).toBe("none");
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue("abc");
+        expect(await input.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([2, 2]);
+
+        // The detail sits under its master, indexed right after it.
+        await input.scrollIntoViewIfNeeded();
+        await expect.poll(() => viewportGaps(body)).toBe("none");
+        const placement = await input.evaluate((el) => {
+            const detail = el.closest(".grid-row-detail")!;
+            const previous = detail.previousElementSibling!;
+            return {
+                masterExpanded: previous.querySelector(".grid-detail-toggle")?.getAttribute("aria-expanded"),
+                indexStep: Number(detail.getAttribute("aria-rowindex")) - Number(previous.getAttribute("aria-rowindex")),
+            };
+        });
+        expect(placement).toEqual({ masterExpanded: "true", indexStep: 1 });
+    });
+}
+
+test("RFC-0021 new records apply while a detail input is focused", async ({ page }) => {
+    await page.goto("/?rfc=0021");
+    await gridReady(page);
+    const grid = page.locator("wsx-ac-grid").first();
+    await grid.evaluate((el) => {
+        (el as any).detailCellRenderer = ({ data }: any) =>
+            Object.assign(document.createElement("input"), { placeholder: data.firstName });
+    });
+    await domQuiet(page);
+    const body = bodyOf(page);
+    await body.locator(".grid-detail-toggle").first().click();
+    const input = grid.locator(".grid-row-detail input");
+    await input.click();
+
+    await grid.evaluate((el: any) => (el.data = el.data.map((record: any) => ({ ...record, firstName: "Renamed" }))));
+    // The replaced record gets a freshly rendered detail under its master.
+    await expect(input).toHaveAttribute("placeholder", "Renamed");
+    await expect(body.locator(":scope > .grid-row").first()).toContainText("Renamed");
+    await expect.poll(() => viewportGaps(body)).toBe("none");
+});

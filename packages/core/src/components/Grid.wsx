@@ -1781,6 +1781,27 @@ export class Grid extends LightComponent {
         return JSON.stringify([dataVersion, pagination, sorting, columnFilters, globalFilter, grouping]);
     }
 
+    /** The detail row holding focus, which a render must carry over instead of rebuilding. */
+    private getFocusedDetail(): HTMLElement | undefined {
+        const body = this.getAttachedBody();
+        return Array.from(body?.querySelectorAll<HTMLElement>(":scope > .grid-row-detail") ?? [])
+            .find((detail) => detail.contains(document.activeElement));
+    }
+
+    private heldDetail?: HTMLElement;
+
+    /**
+     * WSX holds a rerender back until a focused field blurs. A new data view cannot wait for a field
+     * inside a detail panel: rows, header and scroll position would disagree until then.
+     */
+    protected scheduleRerender(): void {
+        const field = this.renderedView !== undefined && this.renderedView !== this.getDataViewKey() &&
+            this.getFocusedDetail() ? document.activeElement : null;
+        field?.setAttribute("data-wsx-force-render", "");
+        super.scheduleRerender();
+        field?.removeAttribute("data-wsx-force-render");
+    }
+
     /**
      * A full render builds a new `.grid-body` and swaps it in on the next frame, so the scroll
      * offsets are read from the old body just before the swap and written back just after it.
@@ -1796,11 +1817,16 @@ export class Grid extends LightComponent {
             const body = this.getAttachedBody();
             if (body) offsets = { top: body.scrollTop, left: body.scrollLeft };
         });
+        // Rendering moves the focused detail into the new body, which drops focus until the swap.
+        this.heldDetail = this.getFocusedDetail();
+        const field = this.heldDetail ? (document.activeElement as HTMLElement) : null;
         super._rerender();
+        this.heldDetail = undefined;
         // Queued after the swap frame and before paint.
         requestAnimationFrame(() => {
             const body = this.getAttachedBody();
             if (!body) return;
+            if (field?.isConnected) field.focus({ preventScroll: true });
             // The row window may have moved while the new body was waiting to be swapped in.
             if (body.dataset.virtualRev !== String(this.virtualRevision)) this.renderRowWindow();
             if (!offsets) return;
@@ -2247,7 +2273,7 @@ export class Grid extends LightComponent {
      * Top spacer, the rows in the virtual window, bottom spacer: the children of `.grid-body`.
      * `focusedDetail` is returned as is, even outside the window: detaching it would blur it.
      */
-    private renderBodyRows(focusedDetail?: HTMLElement): Node[] {
+    private renderBodyRows(focusedDetail = this.heldDetail): Node[] {
         const headerGroups = this.table!.getHeaderGroups();
         const allRows = this.getDisplayRows();
         const rowIndexes = new Map(allRows.map((row, index) => [row.id, index]));
@@ -2277,9 +2303,13 @@ export class Grid extends LightComponent {
         }
 
         const spacer = (height: number) => <div style={`height: ${height}px`}></div>;
-        const focusedIndex = focusedDetail ? items.findIndex(({ type, row }) =>
-            type === "detail" && focusedDetail.contains(this.detailNodes.get(this.detailKey(row))?.node ?? null)) : -1;
+        // A replaced record does not match: its detail is rendered again.
+        const focusedIndex = focusedDetail ? items.findIndex(({ type, row }) => {
+            const cached = type === "detail" ? this.detailNodes.get(this.detailKey(row)) : undefined;
+            return cached?.data === row.original && focusedDetail.contains(cached?.node ?? null);
+        }) : -1;
         const focusedRow = items[focusedIndex]?.row;
+        if (focusedRow) focusedDetail!.setAttribute("aria-rowindex", String(focusedIndex + headerGroups.length + 1));
 
         const rows: Node[] = visibleItems.map(({ type, row }, rowIndex) => {
                 if (type === "detail") {
@@ -2567,8 +2597,7 @@ export class Grid extends LightComponent {
         const body = this.getAttachedBody();
         const focused = body?.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
         // A focused detail stays in place while rows swap around it, so typing there need not hold the window back.
-        const focusedDetail = Array.from(body?.querySelectorAll<HTMLElement>(":scope > .grid-row-detail") ?? [])
-            .find((detail) => detail.contains(focused));
+        const focusedDetail = this.getFocusedDetail();
         // No body yet, or a cell field is being typed in: wsx's rerender handles and defers these.
         if (!body || (!focusedDetail && focused?.matches("input, textarea, select, [contenteditable='true']"))) {
             this.rerender();
