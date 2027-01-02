@@ -41,6 +41,7 @@ export const RFC_VALIDATION_ORDER = [
   "0024",
   "0025",
   "0027",
+  "0028",
   "0029",
   "0030",
   "0047",
@@ -712,6 +713,33 @@ export const RFC_VALIDATION_SPECS: Record<RfcValidationId, RfcValidationSpec> =
         host.parentElement?.appendChild(output);
         show();
       },
+    },
+    "0028": {
+      id: "0028",
+      title: "Advanced filtering",
+      multicaIssue: "DEV-30",
+      hint: "Status: set filter. Last Name: virtualized set filter. First Name: multi filter. Age: number range. Joined: date range.",
+      rowCount: 1000,
+      showGlobalSearch: false,
+      columns: [
+        { ...PERSON_COLUMNS[0]!, filter: "multi", filterParams: { filters: ["text", "set"] } },
+        { ...PERSON_COLUMNS[1]!, filter: "agSetColumnFilter" },
+        PERSON_COLUMNS[2]!,
+        { ...PERSON_COLUMNS[3]!, filter: "set" },
+        { id: "joined", accessorKey: "userId", header: "Joined", size: 150, filter: "date" },
+      ],
+      buildOptions: (data, columns) => ({
+        // Deterministic dates in January 2026, and one distinct last name per row.
+        data: data.map((person, index) => ({
+          ...person,
+          lastName: `${person.lastName} ${index}`,
+          userId: `2026-01-${String((index % 28) + 1).padStart(2, "0")}`,
+        })),
+        columns,
+        className: "h-full w-full",
+        filtering: { enabled: true },
+        statusBar: { statusPanels: ["rowCount"] },
+      }),
     },
     "0027": {
       id: "0027",

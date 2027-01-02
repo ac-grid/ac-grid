@@ -69,7 +69,7 @@ describe("FilterInput", () => {
         const el = await mount("wsx-ac-filter-input", { column: numCol });
         expect(input(el).type).toBe("number");
         expect(input(el).placeholder).toBe("Filter number...");
-        expect(dropdownOf(el).options.map((o: any) => o.value)).toEqual(["equals", "greaterThan", "lessThan"]);
+        expect(dropdownOf(el).options.map((o: any) => o.value)).toEqual(["equals", "greaterThan", "lessThan", "inRange"]);
     });
 
     it("typing emits onChange and a bubbling filter-input-change event", async () => {

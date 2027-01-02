@@ -32,6 +32,7 @@ Option keys for `createGrid`. Shapes come from `packages/core/src/utils/create-g
 | 0024 | Pivot mode | `pivot: { pivotMode: true, pivotKeys?, valueCols? }` (or `grid.pivotConfig`), column `pivot` / `enablePivot` / `aggFunc`; row dimensions come from `grouping.initialGrouping`; pivoted grid is read-only and `exportToCSV` exports the result |
 | 0025 | Advanced Excel export | `await grid.exportDataAsExcel(options)` downloads XLSX using the optional ExcelJS peer; supports row modes, styles, formulas, merges, and additional sheets. Pivoted or grouped row reshaping is out of scope |
 | 0027 | Tool panels / status bar | `sideBar: true \| { toolPanels: ["columns", "filters", "aggregation"], defaultToolPanel?, hiddenByDefault? }`, `statusBar: { statusPanels: ["rowCount", "aggregation"] }`; `grid.openToolPanel(id)`, `closeToolPanel()`, `setSideBarVisible(bool)` |
+| 0028 | Advanced filtering | column `filter: "set" \| "agSetColumnFilter" \| "multi" \| "number" \| "date"`, `filterParams: { values?, filters? }`; `grid.setColumnFilter(id, { type: "set", values })`, `{ type: "multi", operator: "AND" \| "OR", conditions }`, `{ operator: "inRange", value, valueTo }` |
 | 0029 | Integrated charts | `enableCharts: true`, `rangeSelection: { enabled: true }`, and `setupIntegratedCharts(grid, { adapter })`; create bar, line, or pie chart from selected range |
 | 0030 | Formulas | `createFormulaEngineFromMatrix(matrix)` then `engine.getValue(row, col)`; cycles return `#CYCLE!` |
 | 0033 | E2E test infrastructure | Playwright browser test harness in `demos/react` (`pnpm test:e2e`) with deterministic fixture data and completed-RFC coverage checks |
@@ -43,6 +44,6 @@ Option keys for `createGrid`. Shapes come from `packages/core/src/utils/create-g
 
 ## Not implemented (draft or stretch)
 
-0014 data export, 0018 state API, 0026 context menu, 0027 tool panels, 0028 advanced filtering, 0031 server-side row model, 0032 AI toolkit.
+0014 data export, 0018 state API, 0026 context menu, 0027 tool panels, 0031 server-side row model, 0032 AI toolkit.
 
 When one of these is implemented, add its row above and bump `version` in `skill-release.json`.

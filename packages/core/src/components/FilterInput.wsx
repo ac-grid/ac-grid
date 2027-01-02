@@ -1,7 +1,7 @@
 /** @jsxImportSource @wsxjs/wsx-core */
 import { LightComponent, state, autoRegister } from "@wsxjs/wsx-core";
 import type { Column } from "@tanstack/table-core";
-import { type ColumnDef } from "../types/column";
+import { resolveColumnFilter } from "../utils/filter-functions";
 import { type FilterCondition, type FilterOperator } from "../types/filtering";
 import type { I18nManager } from "../i18n/manager";
 import { defaultI18nManager } from "../i18n/manager";
@@ -28,7 +28,7 @@ export class FilterInput extends LightComponent {
         if (val !== this._value) {
             this._value = val;
             this.parseValue(val);
-            this.requestUpdate();
+            this.scheduleRerender();
         }
     }
     private _value: FilterCondition | string = "";
@@ -49,7 +49,17 @@ export class FilterInput extends LightComponent {
     }
     @state private _i18n: I18nManager = defaultI18nManager;
 
+    /** Overrides the column's type, for the child filters of a multi filter. */
+    get kind(): "text" | "number" | "date" | undefined { return this._kind; }
+    set kind(val: "text" | "number" | "date" | undefined) { this._kind = val; }
+    private _kind: "text" | "number" | "date" | undefined;
+
+    private get type(): "text" | "number" | "date" {
+        return this._kind ?? resolveColumnFilter(this._column?.columnDef ?? {}).base;
+    }
+
     @state private inputValue: string = "";
+    @state private inputValueTo: string = "";
     @state private operator: FilterOperator = "contains";
 
     onConnected() {
@@ -69,20 +79,26 @@ export class FilterInput extends LightComponent {
         if (typeof val === "string") {
             // 字符串输入：设置值并根据列类型选择默认操作符
             this.inputValue = val || "";
-            const colDef = this._column?.columnDef as ColumnDef<any>;
-            const isNumber = colDef?.filterType === "number";
-            this.operator = isNumber ? "equals" : "contains";
-        } else {
+            this.inputValueTo = "";
+            this.operator = this.type === "text" ? "contains" : "equals";
+        } else if (val && !("type" in val)) {
             // FilterCondition 对象输入：直接解构赋值
             this.inputValue = val.value ?? "";
+            this.inputValueTo = val.valueTo ?? "";
             this.operator = val.operator ?? "contains";
+        } else {
+            // A set or multi model has no single condition to show.
+            this.inputValue = "";
+            this.inputValueTo = "";
+            this.operator = this.type === "text" ? "contains" : "equals";
         }
     }
 
     private emitChange() {
         const payload: FilterCondition = {
             value: this.inputValue,
-            operator: this.operator
+            operator: this.operator,
+            ...(this.operator === "inRange" && { valueTo: this.inputValueTo })
         };
         // 如果有直接设置的回调，调用它
         if (this._onChange) {
@@ -101,6 +117,11 @@ export class FilterInput extends LightComponent {
         this.emitChange();
     };
 
+    private handleInputTo = (e: Event) => {
+        this.inputValueTo = (e.target as HTMLInputElement).value;
+        this.emitChange();
+    };
+
     private handleOperatorChange = (e: Event) => {
         this.operator = (e.target as HTMLSelectElement).value;
         this.emitChange();
@@ -109,20 +130,35 @@ export class FilterInput extends LightComponent {
     /** Dropdown operator change handler (receives operator string directly) */
     private handleDropdownChange = (newOperator: FilterOperator) => {
         this.operator = newOperator;
+        // WSX holds the rerender while the dropdown trigger is focused; the operator decides which inputs show.
+        (document.activeElement as HTMLElement | null)?.blur();
         this.emitChange();
+    };
+
+    /** Set as properties: WSX turns a JSX `onChange` into a native `change` listener. */
+    private bindDropdown = (el: any) => {
+        if (!el) return;
+        el.onChange = this.handleDropdownChange;
+        el.value = this.operator;
     };
 
     render() {
         const i18n = this._i18n || defaultI18nManager;
-        // 获取列定义，判断过滤类型
-        const colDef = this._column?.columnDef as ColumnDef<any>;
-        const type = colDef?.filterType === "number" ? "number" : "text";
+        const type = this.type;
 
         // 数字过滤选项
         const numberOptions = [
             { value: "equals", label: i18n.t("grid.filter.equals", undefined, "Equals") },
             { value: "greaterThan", label: i18n.t("grid.filter.greaterThan", undefined, "Greater than") },
             { value: "lessThan", label: i18n.t("grid.filter.lessThan", undefined, "Less than") },
+            { value: "inRange", label: i18n.t("grid.filter.inRange", undefined, "In range") },
+        ];
+
+        const dateOptions = [
+            { value: "equals", label: i18n.t("grid.filter.equals", undefined, "Equals") },
+            { value: "greaterThan", label: i18n.t("grid.filter.after", undefined, "After") },
+            { value: "lessThan", label: i18n.t("grid.filter.before", undefined, "Before") },
+            { value: "inRange", label: i18n.t("grid.filter.inRange", undefined, "In range") },
         ];
 
         // 文本过滤选项
@@ -141,23 +177,37 @@ export class FilterInput extends LightComponent {
         const filterNumberPlaceholder = i18n.t("grid.filter.filterNumberPlaceholder", undefined, "Filter number...");
         const filterPlaceholder = i18n.t("grid.filter.filterPlaceholder", undefined, "Filter...");
 
-        // 数字类型过滤 UI
-        if (type === "number") {
+        // 数字 / 日期类型过滤 UI
+        if (type !== "text") {
+            const placeholder = type === "number" ? filterNumberPlaceholder : filterPlaceholder;
             return (
                 <div className="filter-input-container">
                     <wsx-ac-dropdown
-                        options={numberOptions}
+                        options={type === "number" ? numberOptions : dateOptions}
                         value={this.operator}
-                        onChange={this.handleDropdownChange}
+                        ref={this.bindDropdown}
                         placeholder={selectOperatorPlaceholder}
                     />
                     <input
-                        type="number"
+                        data-wsx-key="filter-value"
+                        type={type}
                         className="filter-input"
                         value={this.inputValue}
                         onInput={this.handleInput}
-                        placeholder={filterNumberPlaceholder}
+                        placeholder={placeholder}
+                        aria-label={placeholder}
                     />
+                    {this.operator === "inRange" ? (
+                        <input
+                            data-wsx-key="filter-value-to"
+                            type={type}
+                            className="filter-input filter-input-to"
+                            value={this.inputValueTo}
+                            onInput={this.handleInputTo}
+                            placeholder={i18n.t("grid.filter.to", undefined, "To")}
+                            aria-label={i18n.t("grid.filter.to", undefined, "To")}
+                        />
+                    ) : null}
                 </div>
             );
         }
@@ -184,7 +234,7 @@ export class FilterInput extends LightComponent {
                 <wsx-ac-dropdown
                     options={textOptions}
                     value={this.operator}
-                    onChange={this.handleDropdownChange}
+                    ref={this.bindDropdown}
                     placeholder={selectOperatorPlaceholder}
                 />
                 <input

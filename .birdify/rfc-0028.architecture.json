@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "mapId": "ac-grid-rfc-0028",
+  "revision": 1,
+  "language": "en",
+  "project": {
+    "id": "ac-grid",
+    "name": "AC Grid - RFC-0028 advanced filtering",
+    "revision": "3f0a0a47fcac09c4898b420b9e20aea99bbceff3"
+  },
+  "modules": [
+    {
+      "id": "filter-model",
+      "role": "frontend",
+      "name": "Filter model",
+      "kind": "local",
+      "responsibility": "Filter value types and TanStack filterFns.",
+      "ownership": [
+        {
+          "kind": "file",
+          "path": "packages/core/src/types/filtering.ts"
+        },
+        {
+          "kind": "file",
+          "path": "packages/core/src/types/column.ts"
+        },
+        {
+          "kind": "file",
+          "path": "packages/core/src/utils/filter-functions.ts"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "packages/core/src/types/filtering.ts",
+          "note": "Only single string/condition values today."
+        }
+      ],
+      "status": "supported",
+      "openQuestions": [],
+      "layout": {
+        "row": 0,
+        "column": 0
+      }
+    },
+    {
+      "id": "filter-ui",
+      "role": "frontend",
+      "name": "Filter UI",
+      "kind": "local",
+      "responsibility": "Grid wiring, filter menu, floating filter, tool panel.",
+      "ownership": [
+        {
+          "kind": "directory",
+          "path": "packages/core/src/components"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "packages/core/src/components",
+          "note": "Grid.updateFilterMenuPortal mounts the menu; updateTable picks filterFn."
+        }
+      ],
+      "status": "supported",
+      "openQuestions": [],
+      "layout": {
+        "row": 0,
+        "column": 1
+      }
+    },
+    {
+      "id": "i18n",
+      "role": "frontend",
+      "name": "i18n",
+      "kind": "local",
+      "responsibility": "Built-in en/zh-CN strings.",
+      "ownership": [
+        {
+          "kind": "directory",
+          "path": "packages/core/src/i18n"
+        },
+        {
+          "kind": "file",
+          "path": "packages/core/src/types/i18n.ts"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "packages/core/src/i18n",
+          "note": "grid.filter.* keys."
+        }
+      ],
+      "status": "supported",
+      "openQuestions": [],
+      "layout": {
+        "row": 1,
+        "column": 1
+      }
+    },
+    {
+      "id": "acceptance",
+      "role": "frontend",
+      "name": "Demo and E2E",
+      "kind": "local",
+      "responsibility": "/?rfc=NNNN demo page and Playwright cases.",
+      "ownership": [
+        {
+          "kind": "directory",
+          "path": "demos/react"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "demos/react",
+          "note": "feature-matrix.json lists 0028 as pending."
+        }
+      ],
+      "status": "supported",
+      "openQuestions": [],
+      "layout": {
+        "row": 1,
+        "column": 0
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "r1",
+      "from": "filter-ui",
+      "to": "filter-model",
+      "label": "uses filterFns and types",
+      "kind": "dependency",
+      "visibility": "overview",
+      "status": "supported",
+      "openQuestions": [],
+      "evidence": [
+        {
+          "path": "packages/core/src/components/Grid.wsx",
+          "note": "uses filterFns and types"
+        }
+      ]
+    },
+    {
+      "id": "r2",
+      "from": "filter-ui",
+      "to": "i18n",
+      "label": "translates labels",
+      "kind": "dependency",
+      "visibility": "overview",
+      "status": "supported",
+      "openQuestions": [],
+      "evidence": [
+        {
+          "path": "packages/core/src/components/FilterInput.wsx",
+          "note": "translates labels"
+        }
+      ]
+    },
+    {
+      "id": "r3",
+      "from": "acceptance",
+      "to": "filter-ui",
+      "label": "drives real DOM",
+      "kind": "dependency",
+      "visibility": "overview",
+      "status": "supported",
+      "openQuestions": [],
+      "evidence": [
+        {
+          "path": "demos/react/e2e/rfc-validation.spec.ts",
+          "note": "drives real DOM"
+        }
+      ]
+    }
+  ]
+}

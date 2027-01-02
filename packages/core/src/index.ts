@@ -12,6 +12,11 @@ export type { ColumnDef } from "./types/column";
 export type { GridSortingConfig } from "./components/Grid.wsx";
 export type {
   FilterState,
+  ColumnFilterValue,
+  SetFilterModel,
+  MultiFilterModel,
+  SetFilterParams,
+  MultiFilterParams,
   FilterFn,
   FilterType,
   GridFilteringConfig,

@@ -94,6 +94,53 @@ const columns = [
 ];
 ```
 
+## Set, Multi and Range Filters
+
+Set `filter` on a column to pick its header menu. It takes precedence over `filterType`.
+
+```typescript
+const columns = [
+  // Checkbox list of the column values. "agSetColumnFilter" is an alias of "set".
+  { id: "status", accessorKey: "status", header: "Status", filter: "set" },
+  // Values loaded on demand instead of read from the data.
+  {
+    id: "country",
+    accessorKey: "country",
+    header: "Country",
+    filter: "set",
+    filterParams: { values: () => fetch("/countries").then((r) => r.json()) },
+  },
+  // Child filters combined with AND / OR.
+  {
+    id: "name",
+    accessorKey: "name",
+    header: "Name",
+    filter: "multi",
+    filterParams: { filters: ["text", "set"] },
+  },
+  // "number" and "date" menus offer "In range" (both ends included).
+  { id: "joined", accessorKey: "joined", header: "Joined", filter: "date" },
+];
+```
+
+The same models work from code:
+
+```typescript
+grid.setColumnFilter("status", { type: "set", values: ["active"] });
+grid.setColumnFilter("age", { operator: "inRange", value: "18", valueTo: "30" });
+grid.setColumnFilter("name", {
+  type: "multi",
+  operator: "OR",
+  conditions: [
+    { operator: "startsWith", value: "a" },
+    { type: "set", values: ["Zed"] },
+  ],
+});
+```
+
+Set and multi columns are filtered from the header menu only; they have no floating or side-panel text field.
+`columnFilters` values are a union (`ColumnFilterValue`), so narrow them before reading `.value`.
+
 ## Global Search
 
 ### How to Use
