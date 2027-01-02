@@ -98,6 +98,8 @@ import {
 import type { EditorProps } from "../types/editing";
 import { parseTsv, serializeTsv } from "../utils/clipboard";
 import { downloadFile, rowsToCsv } from "../utils/export";
+import { collapsePivotPinning, expandPivotPinning, pivotData } from "../utils/pivot";
+import type { GridPivotConfig } from "../types/pivot";
 import {
     draggable,
     dropTargetForElements,
@@ -148,6 +150,8 @@ export interface GridProps<TData extends { userId?: string }> extends GridMaster
     treeData?: boolean;
     getDataPath?: TreeDataPath<TData>;
     autoGroupColumnDef?: ColumnDef<TData, any>;
+    /** Pivot column values into columns (RFC-0024). */
+    pivotConfig?: GridPivotConfig;
 }
 
 /**
@@ -1350,6 +1354,34 @@ export class Grid extends LightComponent {
         error?: string;
     } = { rowId: null, columnId: null, value: null };
 
+    // Pivot config (RFC-0024). Row dimensions come from the grouping state.
+    get pivotConfig(): GridPivotConfig {
+        return this._pivotConfig;
+    }
+    set pivotConfig(value: GridPivotConfig | undefined) {
+        if (value !== this._pivotConfig) {
+            this._pivotConfig = value ?? {};
+            this.editingState = { rowId: null, columnId: null, value: null };
+            this.updateTable();
+            this.updateVirtualization();
+        }
+    }
+    @state private _pivotConfig: GridPivotConfig = {};
+    private pivotSources?: Map<string, string[]>;
+
+    private get isPivotActive(): boolean {
+        return Boolean(this._pivotConfig.pivotMode) && !this._treeData;
+    }
+
+    /** Column pinning as the table sees it: pivoted value columns stand in for their source. */
+    private get tablePinning(): ColumnPinningState {
+        return this.pivotSources ? expandPivotPinning(this.columnPinning, this.pivotSources) : this.columnPinning;
+    }
+
+    private storedPinning(pinning: ColumnPinningState): ColumnPinningState {
+        return this.pivotSources ? collapsePivotPinning(pinning, this.pivotSources) : pinning;
+    }
+
     // Grouping config
     get groupingConfig(): GridGroupingConfig | undefined {
         return this._groupingConfigIsSet ? this._groupingConfig : undefined;
@@ -1991,8 +2023,8 @@ export class Grid extends LightComponent {
     private renderedView?: string;
 
     private getDataViewKey(): string {
-        const { dataVersion, pagination, sorting, columnFilters, globalFilter, grouping } = this;
-        return JSON.stringify([dataVersion, pagination, sorting, columnFilters, globalFilter, grouping]);
+        const { dataVersion, pagination, sorting, columnFilters, globalFilter, grouping, isPivotActive } = this;
+        return JSON.stringify([dataVersion, pagination, sorting, columnFilters, globalFilter, grouping, isPivotActive]);
     }
 
     /** The detail row holding focus, which a render must carry over instead of rebuilding. */
@@ -2153,7 +2185,12 @@ export class Grid extends LightComponent {
             isSelectionEnabled &&
             this._selectionConfig?.enableCheckbox !== false &&
             this._selectionConfig?.mode !== "single";
-        const isGroupingEnabled = this._groupingConfigIsSet ? this._groupingConfig?.enabled !== false : false;
+        const pivot = this.isPivotActive
+            ? pivotData(this.gridData, this._columns, this.grouping, this._pivotConfig)
+            : undefined;
+        this.pivotSources = pivot?.sources;
+        // Pivot output is already one flat row per group.
+        const isGroupingEnabled = !pivot && (this._groupingConfigIsSet ? this._groupingConfig?.enabled !== false : false);
         const isPinningEnabled = this.isPinningEnabled;
         const hasPinnedColumns =
             (this.columnPinning.left?.length ?? 0) > 0 ||
@@ -2161,7 +2198,7 @@ export class Grid extends LightComponent {
         const shouldEnableColumnPinning = isPinningEnabled || hasPinnedColumns;
 
         // Add selection column if enabled
-        let tableColumns = this._columns;
+        let tableColumns = pivot?.columns ?? this._columns;
         const treeGroupColumnId = this._treeData && this._autoGroupColumnDef
             ? (this._autoGroupColumnDef.id ?? "__tree")
             : undefined;
@@ -2241,7 +2278,7 @@ export class Grid extends LightComponent {
         );
 
         this.table = createTable({
-            data: this.treeModel?.rows ?? this.gridData,
+            data: pivot?.rows ?? this.treeModel?.rows ?? this.gridData,
             columns: columnsWithGrouping,
             getCoreRowModel: getCoreRowModel(),
             getSortedRowModel: getSortedRowModel(),
@@ -2289,7 +2326,8 @@ export class Grid extends LightComponent {
                     [
                         ...(treeGroupColumnId && !this.columnOrder.includes(treeGroupColumnId) ? [treeGroupColumnId] : []),
                         ...(hasSelectionCheckbox && !this.columnOrder.includes("selection") ? ["selection"] : []),
-                        ...this.columnOrder,
+                        // Generated columns keep their pivot order.
+                        ...(pivot ? [] : this.columnOrder),
                     ],
                 sorting: this.sorting,
                 ...(isFilteringEnabled && {
@@ -2301,7 +2339,7 @@ export class Grid extends LightComponent {
                     expanded: this.expanded === false ? {} : this.expanded,
                 }),
                 columnPinning: shouldEnableColumnPinning
-                    ? this.columnPinning
+                    ? this.tablePinning
                     : { left: [], right: [] },
                 columnSizing: currentColumnSizing,
                 columnSizingInfo: this.columnSizingInfo ?? DEFAULT_COLUMN_SIZING_INFO,
@@ -2397,10 +2435,11 @@ export class Grid extends LightComponent {
             ...(shouldEnableColumnPinning && {
                 enableColumnPinning: true,
                 onColumnPinningChange: (updater: any) => {
-                    const newPinning =
+                    const newPinning = this.storedPinning(
                         typeof updater === "function"
-                            ? updater(this.columnPinning)
-                            : updater;
+                            ? updater(this.tablePinning)
+                            : updater,
+                    );
                     this.columnPinning = newPinning;
                     this._pinningConfig?.onPinningChange?.(newPinning);
                     this.updateTable();
@@ -2438,7 +2477,9 @@ export class Grid extends LightComponent {
             }),
             getRowId: this.treeModel
                 ? this.treeModel.getRowId
-                : (row) => row.userId || String(Math.random()),
+                : pivot
+                  ? (_row, index) => `pivot-row-${index}`
+                  : (row) => row.userId || String(Math.random()),
             onStateChange: () => {},
             renderFallbackValue: null,
         });
@@ -2448,7 +2489,7 @@ export class Grid extends LightComponent {
      * 处理列拖拽结束
      */
     private handleColumnDragEnd(activeId: string, overId: string) {
-        if (activeId !== overId) {
+        if (activeId !== overId && !this.isPivotActive) {
             const oldIndex = this.columnOrder.indexOf(activeId);
             const newIndex = this.columnOrder.indexOf(overId);
             if (oldIndex !== -1 && newIndex !== -1) {
@@ -3509,7 +3550,7 @@ export class Grid extends LightComponent {
         if (!this.isPinningEnabled && position !== false) {
             return;
         }
-        const next = pinColumnInState(this.columnPinning, columnId, position);
+        const next = this.storedPinning(pinColumnInState(this.tablePinning, columnId, position));
         this.columnPinning = next;
         this._pinningConfig?.onPinningChange?.(next);
         this.updateTable();
@@ -3589,6 +3630,8 @@ export class Grid extends LightComponent {
     }
 
     private isEditingEnabled(): boolean {
+        // Pivot cells are aggregates; writing them back would corrupt the source records.
+        if (this.isPivotActive) return false;
         return this._editingConfigIsSet && this._editingConfig?.enabled !== false;
     }
 

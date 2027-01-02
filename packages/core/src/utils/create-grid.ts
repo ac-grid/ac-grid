@@ -17,6 +17,7 @@ import type { GridPaginationConfig } from "../types/pagination";
 import type { GridPinningConfig } from "../types/pinning";
 import type { GridComponentsConfig } from "../types/components";
 import type { GridGroupingConfig } from "../types/grouping";
+import type { GridPivotConfig } from "../types/pivot";
 import type { GridClipboardConfig } from "../types/clipboard";
 import type { GridI18nConfig } from "../types/i18n";
 import type { GridRangeSelectionConfig } from "../types/range-selection";
@@ -80,6 +81,8 @@ export interface CreateGridOptions<TData extends { userId?: string }> extends Gr
    * 行分组与展开配置（RFC-0010）
    */
   grouping?: GridGroupingConfig;
+  /** Pivot column values into columns (RFC-0024). */
+  pivot?: GridPivotConfig;
   /** Build expandable hierarchy rows from each record's path (RFC-0020). */
   treeData?: boolean;
   /** Stable path segments that identify a record's place in the tree (RFC-0020). */
@@ -234,6 +237,10 @@ export function createGrid<TData extends { userId?: string }>(
 
   if (grouping) {
     gridElement.groupingConfig = grouping;
+  }
+
+  if (options.pivot) {
+    gridElement.pivotConfig = options.pivot;
   }
 
   if (options.getDataPath !== undefined) {

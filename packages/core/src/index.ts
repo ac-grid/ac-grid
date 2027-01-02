@@ -50,6 +50,7 @@ export type {
   EditorType,
   EditTrigger,
 } from "./types/editing";
+export type { GridPivotConfig } from "./types/pivot";
 export {
   AGGREGATION_FN_SUM,
   AGGREGATION_FN_AVG,

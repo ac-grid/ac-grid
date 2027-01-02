@@ -39,6 +39,12 @@ export type ColumnDef<TData, TValue = unknown> = Override<
      * 是否允许本列输入 / 求值公式（RFC-0030）
      */
     allowFormula?: boolean;
+    /** Use this column's values as pivot columns (RFC-0024). */
+    pivot?: boolean;
+    /** `false` keeps the column from being used as a pivot key (RFC-0024). */
+    enablePivot?: boolean;
+    /** Marks a pivot value column and picks its aggregation (RFC-0024). */
+    aggFunc?: GridAggregationName | GridAggregationFn<TValue>;
     /**
      * 列固定位置（RFC-0008）
      */

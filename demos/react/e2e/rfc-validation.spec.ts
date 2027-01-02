@@ -696,6 +696,26 @@ test.describe("RFC validation demos (browser)", () => {
         expect(JSON.parse((await output.textContent())!).sorting).toEqual([]);
     });
 
+    test("RFC-0024 pivots values into pinned columns and exports the result", async ({ page }) => {
+        await page.goto("/?rfc=0024");
+        const grid = page.locator("wsx-ac-grid");
+        await gridReady(page);
+
+        await expect(grid.locator(".grid-header-cell .header-content > span")).toHaveText([
+            "Last name",
+            "complicated · Visits",
+            "single · Visits",
+        ]);
+        await expect(grid.locator(".grid-row")).toHaveText([/Chen\s*5\s*7/, /Diaz\s*6/]);
+        const pinned = grid.locator('.grid-header-cell[data-column-id^="pivot:"]').first();
+        await expect(pinned).toHaveCSS("position", "sticky");
+
+        const download = page.waitForEvent("download");
+        await grid.evaluate((element: HTMLElement & { exportToCSV: () => void }) => element.exportToCSV());
+        const csv = await readFile((await (await download).path())!, "utf8");
+        expect(csv).toBe("Last name,complicated · Visits,single · Visits\nChen,5,7\nDiaz,,6");
+    });
+
     test("RFC-0029 creates a bar chart from selected grid data", async ({ page }) => {
         await page.goto("/?rfc=0029");
         const grid = page.locator("wsx-ac-grid");
