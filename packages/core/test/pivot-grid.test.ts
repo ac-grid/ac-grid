@@ -118,6 +118,33 @@ describe("Grid pivot mode (RFC-0024)", () => {
         expect(grid.getPinnedColumns()).toEqual({ left: [], right: [] });
     });
 
+    it("keeps a user column pin whose id equals a generated pivot id", () => {
+        const id = 'pivot:["sales"]';
+        const grid = mount({ columns: [...columns, { accessorKey: id, header: "X" }] });
+        grid.pinColumn(id, "left");
+
+        grid.unpinColumn("sales");
+
+        expect(grid.getPinnedColumns()).toEqual({ left: ["region", id], right: [] });
+    });
+
+    it("generates ids that do not collide with user column ids", () => {
+        const id = 'pivot:["sales"]';
+        // No pivot keys, so the id generated for "sales" would be exactly the user's id.
+        const grid = mount({
+            columns: [...columns, { accessorKey: id, header: "X" }],
+            pivot: { pivotMode: true, pivotKeys: [] },
+            grouping: { enabled: true, initialGrouping: [id] },
+        });
+        const ids = grid.table.getAllLeafColumns().map((c: any) => c.id);
+        expect(new Set(ids).size).toBe(ids.length);
+
+        grid.pinColumn(id, "left");
+        grid.unpinColumn("sales");
+
+        expect(grid.getPinnedColumns()).toEqual({ left: ["region", id], right: [] });
+    });
+
     it("keeps the selected group selected when data is replaced", () => {
         const grid = mount({ selection: { enabled: true, mode: "single" } });
         grid.selectRow(grid.table.getRowModel().rows[1].id);

@@ -37,6 +37,11 @@ const aggregate = (column: any, values: unknown[]): unknown => {
 const headerText = (column: any, id: string): string =>
     typeof column.header === "string" ? column.header : id;
 
+/** Every id the user declared, including columns nested in header groups. */
+export function userColumnIds(columns: any[]): Set<string> {
+    return new Set(columns.flatMap((c) => [resolveColumnId(c)!, ...userColumnIds(c.columns ?? [])]));
+}
+
 /** Keeps the column's look while reading from the flat pivot row. */
 const pivotColumn = (column: any, id: string, extra?: object): ColumnDef<any, any> => {
     const { accessorKey: _key, aggregationFn: _aggregation, ...rest } = column;
@@ -80,13 +85,21 @@ export function pivotData(
         group.cells.set(pathKey, cell);
     });
 
+    const taken = userColumnIds(columns);
+    /** A generated id must never equal a user column id, so it gains a prefix until it is free. */
+    const generatedId = (parts: string[]) => {
+        let id = `pivot:${JSON.stringify(parts)}`;
+        while (taken.has(id)) id = `pivot:${id}`;
+        return id;
+    };
+
     const sortedPaths = [...paths].sort(([, a], [, b]) =>
         a.join("\u0000").localeCompare(b.join("\u0000"), undefined, { numeric: true }),
     );
 
     const generated = sortedPaths.flatMap(([pathKey, path]) =>
         valueCols.map((valueId) => ({
-            id: `pivot:${JSON.stringify([...path, valueId])}`,
+            id: generatedId([...path, valueId]),
             pathKey,
             path,
             valueId,
@@ -154,11 +167,17 @@ export function collapsePivotPinning(
 }
 
 /** Removes pins left on columns generated from `sourceId`, including ones no longer in the result. */
-export function dropGeneratedPins(pinning: ColumnPinningState, sourceId: string): ColumnPinningState {
+export function dropGeneratedPins(
+    pinning: ColumnPinningState,
+    sourceId: string,
+    userIds: Set<string>,
+): ColumnPinningState {
     // Matched as text, not parsed: a user column id may start with "pivot:" too.
     const last = `${JSON.stringify(sourceId)}]`;
-    const generatedFromSource = (id: string) =>
-        id === `pivot:[${last}` || (id.startsWith("pivot:[") && id.endsWith(`,${last}`));
+    const generatedFromSource = (id: string) => {
+        const path = userIds.has(id) ? undefined : /^(?:pivot:)+(\[.*)$/s.exec(id)?.[1];
+        return path !== undefined && (path === `[${last}` || path.endsWith(`,${last}`));
+    };
     const drop = (ids: string[] = []) => ids.filter((id) => !generatedFromSource(id));
     return { left: drop(pinning.left), right: drop(pinning.right) };
 }

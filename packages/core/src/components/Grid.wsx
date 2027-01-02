@@ -102,6 +102,7 @@ import {
     collapsePivotPinning,
     collapsePivotVisibility,
     dropGeneratedPins,
+    userColumnIds,
     expandPivotPinning,
     expandPivotVisibility,
     pivotData,
@@ -3566,7 +3567,8 @@ export class Grid extends LightComponent {
         }
         // A pivoted value column is not in the table, so its id applies to the stored state.
         const base = this.pivotSources?.has(columnId) ? this.columnPinning : this.tablePinning;
-        const next = this.storedPinning(pinColumnInState(dropGeneratedPins(base, columnId), columnId, position));
+        const next = this.storedPinning(pinColumnInState(
+            dropGeneratedPins(base, columnId, userColumnIds(this._columns)), columnId, position));
         this.columnPinning = next;
         this._pinningConfig?.onPinningChange?.(next);
         this.updateTable();
