@@ -10,7 +10,7 @@ import {
   ViewChild,
 } from "@angular/core";
 import { syncGridProperties } from "@ac-grid/core";
-import type { ColumnDef, GridConfiguration } from "@ac-grid/core";
+import type { ColumnDef, FrameworkGridProps, GridConfiguration } from "@ac-grid/core";
 
 @Component({
   selector: "ac-grid",
@@ -22,6 +22,8 @@ export class AcGrid<TData> implements AfterViewInit, OnChanges {
   @Input({ required: true }) data!: TData[];
   @Input({ required: true }) columns!: ColumnDef<TData, any>[];
   @Input() gridProps: GridConfiguration<TData> = {};
+  @Input() getContextMenuItems?: FrameworkGridProps<TData>["getContextMenuItems"];
+  @Input() getMainMenuItems?: FrameworkGridProps<TData>["getMainMenuItems"];
   @ViewChild("grid", { static: true })
   private gridElement!: ElementRef<HTMLElement>;
 
@@ -39,6 +41,8 @@ export class AcGrid<TData> implements AfterViewInit, OnChanges {
         data: this.data,
         columns: this.columns,
         gridProps: this.gridProps,
+        getContextMenuItems: this.getContextMenuItems,
+        getMainMenuItems: this.getMainMenuItems,
       });
   }
 }

@@ -105,6 +105,17 @@
   visibility: visible;
 }
 
+/* In a narrow column the label gives way, not the controls. */
+.ac-grid .header-content > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ac-grid .header-content > .header-actions {
+  flex-shrink: 0;
+}
+
 /* Filter Icon */
 .ac-grid .grid-header-cell .header-actions span {
   cursor: pointer;
@@ -561,3 +572,23 @@
   }
 }
 
+
+/* Column menu button (RFC-0026) */
+.ac-grid .column-menu-button {
+    padding: 0 2px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+/* The other header actions use visibility:hidden, which would make this button unreachable by keyboard. */
+.ac-grid .grid-header-cell .column-menu-button {
+    visibility: visible;
+    opacity: 0;
+}
+
+.ac-grid .grid-header-cell:hover .column-menu-button,
+.ac-grid .grid-header-cell:focus-within .column-menu-button {
+    opacity: 1;
+}

@@ -28,6 +28,17 @@ export type {
 } from "./types/pagination";
 export type { DetailRowParams, GridMasterDetailOptions } from "./types/master-detail";
 export type { GridSelectionConfig } from "./types/selection";
+export type {
+  BuiltInMenuItem,
+  GetContextMenuItems,
+  GetContextMenuItemsParams,
+  GetMainMenuItems,
+  GetMainMenuItemsParams,
+  GridApi,
+  MenuActionParams,
+  MenuItem,
+  MenuItemDef,
+} from "./types/menu";
 export type { ClipboardCellParams, ClipboardPasteParams, GridClipboardConfig } from "./types/clipboard";
 export type { CellRange, GridRangeSelectionConfig } from "./types/range-selection";
 export type { GridChartThemeOverrides, GridElement, RangeChartColumn, RangeChartData } from "./types/range-chart";

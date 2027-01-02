@@ -25,6 +25,7 @@ import type { KeyboardNavigationMode } from "./keyboard-navigation";
 import type { GridStatePersistence } from "../types/grid-state";
 import type { GridMasterDetailOptions } from "../types/master-detail";
 import type { TreeDataPath } from "./tree-data";
+import type { GetContextMenuItems, GetMainMenuItems } from "../types/menu";
 
 export interface CreateGridOptions<TData extends { userId?: string }> extends GridMasterDetailOptions<TData> {
   /**
@@ -89,6 +90,10 @@ export interface CreateGridOptions<TData extends { userId?: string }> extends Gr
   clipboard?: GridClipboardConfig<TData>;
   /** Cell range selection (RFC-0022). */
   rangeSelection?: GridRangeSelectionConfig;
+  /** Row and cell context menu items; `[]` suppresses the menu (RFC-0026). */
+  getContextMenuItems?: GetContextMenuItems<TData>;
+  /** Column header menu items; `[]` suppresses the menu (RFC-0026). */
+  getMainMenuItems?: GetMainMenuItems<TData>;
   /** Enable opt-in keyboard navigation (RFC-0012). */
   enableKeyboardNavigation?: boolean;
   /** Restore and save grid state using the supplied storage (RFC-0018). */
@@ -276,6 +281,9 @@ export function createGrid<TData extends { userId?: string }>(
   if (options.theme) {
     gridElement.applyTheme(options.theme);
   }
+
+  if (options.getContextMenuItems) gridElement.getContextMenuItems = options.getContextMenuItems;
+  if (options.getMainMenuItems) gridElement.getMainMenuItems = options.getMainMenuItems;
 
   gridElement.columns = columns;
   gridElement.data = data;

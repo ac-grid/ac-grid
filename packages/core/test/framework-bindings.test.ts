@@ -150,3 +150,19 @@ describe("syncGridProperties", () => {
     expect(store.paginationConfig).toBe(pagination1);
   });
 });
+
+describe("syncGridProperties menu callbacks (RFC-0026)", () => {
+  it("forwards direct and gridProps callbacks unchanged and clears removed ones", () => {
+    const element = {} as HTMLElement & Record<string, unknown>;
+    const getContextMenuItems = () => [];
+    const getMainMenuItems = () => [];
+
+    syncGridProperties(element, { data: [], columns: [], getContextMenuItems, gridProps: { getMainMenuItems } });
+    expect(element.getContextMenuItems).toBe(getContextMenuItems);
+    expect(element.getMainMenuItems).toBe(getMainMenuItems);
+
+    syncGridProperties(element, { data: [], columns: [] });
+    expect(element.getContextMenuItems).toBeUndefined();
+    expect(element.getMainMenuItems).toBeUndefined();
+  });
+});

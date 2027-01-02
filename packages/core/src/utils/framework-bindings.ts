@@ -23,6 +23,9 @@ export function syncGridProperties<TData>(
     }
   }
 
+  if (props.getContextMenuItems) nextGridProps.set("getContextMenuItems", props.getContextMenuItems);
+  if (props.getMainMenuItems) nextGridProps.set("getMainMenuItems", props.getMainMenuItems);
+
   const hasNextTreeData = nextGridProps.has("treeData");
   const nextTreeData = nextGridProps.get("treeData");
   const hadPrevTreeData = Boolean(previous?.gridProps.has("treeData"));
