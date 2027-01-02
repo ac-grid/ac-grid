@@ -47,7 +47,7 @@ import {
 import type { GridSelectionConfig } from "../types/selection";
 import type { GridClipboardConfig } from "../types/clipboard";
 import type { GetContextMenuItems, GetMainMenuItems, GridApi, MenuActionParams, MenuItem } from "../types/menu";
-import { openGridMenu, type MenuEntry, type MenuNode } from "./GridMenu";
+import { openGridMenu, quoteAttribute, type MenuEntry, type MenuNode } from "./GridMenu";
 import type { CellRange, GridRangeSelectionConfig } from "../types/range-selection";
 import type { RangeChartData } from "../types/range-chart";
 import type { GridPinningConfig } from "../types/pinning";
@@ -66,6 +66,7 @@ import {
 import {
     clampColumnWidth,
     calculateColumnContentWidth,
+    COLUMN_CONTENT_PADDING,
     findColumnDefById,
     resolveColumnId,
 } from "../utils/column-sizing";
@@ -3477,7 +3478,16 @@ export class Grid extends LightComponent {
             this._columns,
             this.gridData,
         );
-        this.setColumnWidth(columnId, contentWidth);
+        // The header also holds the filter, sort, menu and drag controls; reserve room for them.
+        const header = this.querySelector(
+            `.grid-header-cell[data-column-id="${quoteAttribute(columnId)}"] .header-content`,
+        );
+        const label = header?.querySelector<HTMLElement>(":scope > span");
+        const actions = header?.querySelector<HTMLElement>(":scope > .header-actions");
+        const headerWidth = label && actions
+            ? label.scrollWidth + actions.offsetWidth + COLUMN_CONTENT_PADDING
+            : 0;
+        this.setColumnWidth(columnId, Math.max(contentWidth, headerWidth));
     }
 
     /** RFC-0004: 自动调整所有可调整列的宽度 */

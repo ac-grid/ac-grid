@@ -49,3 +49,36 @@ test.describe("RFC-0026 context and column menus (browser)", () => {
         await expect(header).toHaveAttribute("aria-sort", "ascending");
     });
 });
+
+test.describe("RFC-0026 column menu after auto-size (browser)", () => {
+    for (const columnId of ["firstName", "age"]) {
+        test(`${columnId}: the menu button stays clickable after auto-size`, async ({ page }) => {
+            await page.goto("/?rfc=0004");
+            await gridReady(page);
+            const header = page.locator(`.grid-header-cell[data-column-id="${columnId}"]`).first();
+            const button = header.locator(".column-menu-button");
+            // Check the hit target without scrolling: Playwright's click can scroll an
+            // overflow-hidden header and reach a button that a user cannot see.
+            const expectHittable = async () => {
+                await header.hover();
+                expect(await button.evaluate((el) => {
+                    const box = el.getBoundingClientRect();
+                    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el;
+                })).toBe(true);
+            };
+
+            await button.click();
+            await page.getByRole("menuitem", { name: "Auto-size this column" }).click();
+            await domQuiet(page);
+            await expectHittable();
+
+            // Sorting adds an indicator to the header; the button must survive that too.
+            await button.click();
+            await page.getByRole("menuitem", { name: "Sort ascending" }).click();
+            await domQuiet(page);
+            await expectHittable();
+            await button.click();
+            await expect(page.getByRole("menuitem", { name: "Auto-size this column" })).toBeVisible();
+        });
+    }
+});

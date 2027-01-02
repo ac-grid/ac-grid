@@ -158,6 +158,6 @@ export function openGridMenu(nodes: MenuNode[], options: OpenMenuOptions): (rest
 }
 
 /** Escape a value for a quoted attribute selector (jsdom lacks CSS.escape). */
-function quoteAttribute(value: string): string {
+export function quoteAttribute(value: string): string {
     return value.replace(/["\\]/g, "\\$&");
 }

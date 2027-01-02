@@ -105,6 +105,17 @@
   visibility: visible;
 }
 
+/* In a narrow column the label gives way, not the controls. */
+.ac-grid .header-content > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ac-grid .header-content > .header-actions {
+  flex-shrink: 0;
+}
+
 /* Filter Icon */
 .ac-grid .grid-header-cell .header-actions span {
   cursor: pointer;
