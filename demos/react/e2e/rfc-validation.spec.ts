@@ -1335,6 +1335,8 @@ test.describe("RFC-0027 tool panels and status bar", () => {
         await expect(status).toHaveText(/^Rows: \d+ of 1000$/);
 
         await page.getByRole("button", { name: "Columns" }).click();
+        // WSX drops a rerender requested within two frames of the previous one.
+        await domQuiet(page);
         const header = page.locator('.grid-header [role="columnheader"][data-column-id="lastName"]');
         const checkbox = page.locator('.grid-tool-panel [data-panel-column="lastName"] input');
         await checkbox.click();
@@ -1343,6 +1345,7 @@ test.describe("RFC-0027 tool panels and status bar", () => {
         await expect(header).toHaveCount(1);
 
         await page.getByRole("button", { name: "Aggregation" }).click();
+        await domQuiet(page);
         await page.locator('.grid-tool-panel [data-panel-column="age"] select').selectOption("max");
         await expect(page.locator('[data-status-panel="aggregation"]')).toContainText(/\(max\): \d+/);
     });
