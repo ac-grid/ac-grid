@@ -202,7 +202,9 @@ const toNumber = (value: unknown) =>
 const toDay = (value: unknown) => {
   const text = String(value ?? "").trim();
   // A bare date is parsed as UTC, which is the previous day west of Greenwich.
-  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T00:00:00` : text);
+  const date = new Date(
+    typeof value === "number" ? value : /^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T00:00:00` : text,
+  );
   return date.setHours(0, 0, 0, 0);
 };
 

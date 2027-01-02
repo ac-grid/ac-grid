@@ -69,6 +69,19 @@ describe("RFC-0028 ranges", () => {
         expect(dateFilter(row(""), "c", range("2026-01-01", ""))).toBe(false);
     });
 
+    it("compares millisecond timestamps by local calendar day", () => {
+        const timestamp = new Date(2026, 0, 3, 12).getTime();
+        for (const value of [timestamp, new Date(timestamp), "2026-01-03T12:00:00"]) {
+            const cell = row(value);
+            expect(dateFilter(cell, "c", { value: "2026-01-03", operator: "equals" })).toBe(true);
+            expect(dateFilter(cell, "c", { value: "2026-03-01", operator: "equals" })).toBe(false);
+            expect(dateFilter(cell, "c", { value: "2026-01-02", operator: "greaterThan" })).toBe(true);
+            expect(dateFilter(cell, "c", { value: "2026-01-04", operator: "lessThan" })).toBe(true);
+            expect(dateFilter(cell, "c", range("2026-01-02", "2026-01-04"))).toBe(true);
+            expect(dateFilter(cell, "c", range("2026-01-04", "2026-01-05"))).toBe(false);
+        }
+    });
+
     it("keeps valueTo when a condition arrives as JSON", () => {
         expect(toFilterCondition(JSON.stringify(range("1", "2")), "equals")).toEqual(range("1", "2"));
     });
