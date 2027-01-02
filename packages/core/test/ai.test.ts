@@ -204,6 +204,29 @@ describe("applyGridSuggestion", () => {
     expect(grid.getState()).toEqual(DEFAULT_GRID_STATE);
   });
 
+  // `columns` above has six sortable ids; one more item is enough to prove overflow.
+  it.each<[string, boolean, string[], number, string]>([
+    ["single-sort", false, ["name", "joined"], 2, "one sort"],
+    ["multi-sort", true, ["name", "stats_age", "joined", "status", "custom", "widget", "computed"], 8, "sorted twice"],
+    ["repeated-id", true, ["name"], 2, "sorted twice"],
+  ])("stops reading an oversized %s iterator", async (_label, multiColumn, ids, most, reason) => {
+    let pulls = 0;
+    const sorting: { id: string; desc: boolean }[] = [];
+    // Finite, so a regression fails the pull count instead of hanging the run.
+    sorting[Symbol.iterator] = function* () {
+      while (pulls < 1000) yield { id: ids[pulls++ % ids.length]!, desc: false };
+    };
+    const grid = makeGrid({ sortingConfig: { multiColumn } });
+
+    expect(() => applyGridSuggestion(grid, { sorting })).toThrow(reason);
+    expect(pulls).toBeLessThanOrEqual(most);
+    pulls = 0;
+    await expect(askGrid(grid, "q", provide({ sorting }))).rejects.toThrow(reason);
+    expect(pulls).toBeLessThanOrEqual(most);
+    expect(grid.setState).not.toHaveBeenCalled();
+    expect(grid.getState()).toEqual(DEFAULT_GRID_STATE);
+  });
+
   it("rejects while pivot columns replace the source columns, but not for tree data", () => {
     const sort = { sorting: [{ id: "name", desc: true }] };
     const pivot = makeGrid({ pivotConfig: { pivotMode: true } });

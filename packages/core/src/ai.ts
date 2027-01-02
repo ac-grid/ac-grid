@@ -140,19 +140,21 @@ function parseSuggestion(grid: AiGrid, input: unknown): AiSuggestion {
   const suggestion: AiSuggestion = {};
   if (sorting !== undefined) {
     if (!Array.isArray(sorting)) fail("sorting must be an array");
-    // Copy once and check only the copy: a custom iterator can yield more than `length`.
-    // Array.from also visits holes as undefined, which map would skip and keep.
-    const items: unknown[] = Array.from(sorting);
-    if (items.length > 1 && grid.sortingConfig?.multiColumn === false) fail("only one sort column is allowed");
+    const items: SortingState = [];
     const seen = new Set<string>();
-    suggestion.sorting = items.map((item) => {
+    // Read once and check each item as it arrives: a custom iterator can yield more than
+    // `length`, or never end. Only unseen sortable ids pass, so reading stops by itself.
+    // for...of also visits holes as undefined, which map would skip and keep.
+    for (const item of sorting as unknown[]) {
+      if (items.length && grid.sortingConfig?.multiColumn === false) fail("only one sort column is allowed");
       const { id, desc } = asObject(item, ["id", "desc"], "a sort item");
       if (typeof id !== "string" || !columns.get(id)?.sortable) fail(`"${String(id)}" is not sortable`);
       if (seen.has(id)) fail(`"${id}" is sorted twice`);
       if (typeof desc !== "boolean") fail(`sort "${id}" needs a boolean desc`);
       seen.add(id);
-      return { id, desc };
-    });
+      items.push({ id, desc });
+    }
+    suggestion.sorting = items;
   }
   if (columnFilters !== undefined) {
     const entries = Object.entries(asObject(columnFilters, null, "columnFilters"));
