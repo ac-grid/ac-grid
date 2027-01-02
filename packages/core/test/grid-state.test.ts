@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { waitFor } from "@testing-library/dom";
+import "../src/components/Grid.wsx";
+import { applyGridSuggestion } from "../src/ai";
+import { createGrid } from "../src/utils/create-grid";
 import {
   deserializeGridState,
   mergeGridState,
@@ -118,4 +122,24 @@ describe("grid state normalization", () => {
   ])("normalizes scrollTop when it is %s", (_label, scrollTop, expected) => {
     expect(normalizeGridState({ stateVersion: 1, scrollTop })?.scrollTop).toBe(expected);
   });
+});
+
+describe("Grid state applied during a render", () => {
+    it("paints the last of two AI suggestions applied while the first is rendering", async () => {
+        const container = document.createElement("div");
+        document.body.appendChild(container);
+        const columns = [{ accessorKey: "age", header: "Age" }];
+        const grid = createGrid({ data: [{ age: 2 }, { age: 1 }, { age: 3 }], columns, container }) as any;
+        const rows = () => Array.from(container.querySelectorAll(".grid-body > .grid-row"), (row) => row.textContent);
+        const rendering = () => Boolean(grid._isRendering);
+        await waitFor(() => expect(rows()).toEqual(["2", "1", "3"]));
+        await waitFor(() => expect(rendering()).toBe(false));
+
+        applyGridSuggestion(grid, { sorting: [{ id: "age", desc: true }] });
+        await waitFor(() => expect(rendering()).toBe(true), { interval: 1 });
+        applyGridSuggestion(grid, { sorting: [{ id: "age", desc: false }] });
+
+        await waitFor(() => expect(rows()).toEqual(["1", "2", "3"]));
+        container.remove();
+    });
 });

@@ -39,8 +39,7 @@ export function AiToolkitDemo({ getGrid }: { getGrid: () => GridHostElement | nu
                 </button>
             ))}
             <output data-testid="ai-status">{status}</output>
-            {/* Fixed height: a grid resized here is mid-render, and drops the repaint for the next setState. */}
-            <pre data-testid="ai-request" style={{ height: "4em", margin: "4px 0", overflow: "auto" }}>
+            <pre data-testid="ai-request" style={{ maxHeight: "4em", margin: "4px 0", overflow: "auto" }}>
                 {request && JSON.stringify(request)}
             </pre>
         </div>

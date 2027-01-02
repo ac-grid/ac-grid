@@ -29,13 +29,14 @@
 
 ## Design
 
-落点：`@ac-grid/core` 新增子路径导出 `@ac-grid/core/ai`，根入口与 `Grid.wsx` 不改。
+落点：`@ac-grid/core` 新增子路径导出 `@ac-grid/core/ai`，根入口不改。`Grid.wsx` 只改渲染补偿（见下）。
 
 - `askGrid(grid, question, provider, { includeRowData? })`：返回已校验的建议，不改表格。
 - `applyGridSuggestion(grid, suggestion)`：按当前列再校验一次，用一次 `grid.setState` 应用（同时把 `pageIndex` 归零）；任一项无效则整体抛错，状态不变。
 - 建议结构：`{ sorting?, columnFilters? }`。省略的字段保持原状，空值表示清除；`columnFilters` 的值只接受 `FilterCondition`。
 - 拒绝：未知键、未知或重复列 id、列或表格禁用的排序 / 过滤、与列类型不符的操作符或值、`multiColumn: false` 时的多列排序。
 - set / multi / 自定义过滤列在 v1 中标为不可过滤。schema 不含 `filterParams.values` 与当前过滤值（都属于行数据）。
+- 渲染进行中调用 `setState` / `resetState`（含 `applyGridSuggestion`）时，本次渲染结束后补一次重绘；wsx 否则会丢弃该请求。
 - `setState` 不触发 `onSortingChange` / `onFilterChange`（沿用现有语义，需写入文档）。
 
 模型契约：

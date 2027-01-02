@@ -758,6 +758,19 @@ test.describe("RFC validation demos (browser)", () => {
         const request = await page.getByTestId("ai-request").textContent();
         expect(request).toContain('"id":"age"');
         expect(request).not.toContain("Ada");
+
+        // A state applied while the previous one is still rendering must reach the screen.
+        await grid.evaluate(async (element) => {
+            const host = element as unknown as { setState(state: object): void; _isRendering: boolean };
+            const frame = () => new Promise(requestAnimationFrame);
+            while (host._isRendering) await frame();
+            host.setState({ sorting: [{ id: "age", desc: false }] });
+            while (!host._isRendering) await frame();
+            host.setState({ sorting: [{ id: "age", desc: true }] });
+            // The old rows stay up until the first render lands; let every render finish.
+            for (let i = 0; i < 12; i++) await frame();
+        });
+        await expect(names).toHaveText(["Cy", "Ada"]);
     });
 
     test("RFC-0029 creates a bar chart from selected grid data", async ({ page }) => {
