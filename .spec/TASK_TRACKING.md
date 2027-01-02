@@ -85,6 +85,10 @@
 
 - [ ] Track RFC 0016: Theme system architecture (RFC 0016)
 - [ ] Track RFC 0025: Advanced Excel export (RFC 0025)
+  - [ ] `exportDataAsExcel()` API
+  - [ ] 列宽、字体、背景色映射
+  - [ ] 分组/透视结构导出
+  - [ ] 可选依赖 `exceljs` 或 `sheetjs`（tree-shake）
 - [ ] Track RFC 0026: Context and column menus (RFC 0026)
 - [ ] Track RFC 0028: Advanced filtering (RFC 0028)
 - [ ] Track RFC 0031: Server-side row model (RFC 0031)
