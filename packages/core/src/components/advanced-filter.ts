@@ -156,6 +156,9 @@ export interface AdvancedFilterOptions {
     column: unknown;
     params?: SetFilterParams | MultiFilterParams;
     value: unknown;
+    /** AND / OR picked earlier: with no condition yet there is no filter model to hold it. */
+    operator?: MultiFilterModel["operator"];
+    onOperatorChange?: (operator: MultiFilterModel["operator"]) => void;
     /** Distinct-value source used when `params.values` is not given. */
     columnValues: () => readonly unknown[];
     onChange: (value: SetFilterModel | MultiFilterModel | "") => void;
@@ -186,7 +189,7 @@ export function createAdvancedFilter(options: AdvancedFilterOptions): HTMLElemen
         const slot = slots.findIndex((name) => (name === "set") === isSetFilterModel(value));
         if (slot >= 0) conditions[slot] = value as FilterCondition;
     }
-    let operator = current?.operator ?? "AND";
+    let operator = current?.operator ?? options.operator ?? "AND";
     const emit = () =>
         onChange(conditions.some(isActiveFilter) ? { type: "multi", operator, conditions: [...conditions] } : "");
     const change = (index: number) => (condition: FilterCondition | SetFilterModel | "") => {
@@ -204,6 +207,7 @@ export function createAdvancedFilter(options: AdvancedFilterOptions): HTMLElemen
     join.value = operator;
     join.addEventListener("change", () => {
         operator = join.value as MultiFilterModel["operator"];
+        options.onOperatorChange?.(operator);
         emit();
     });
 

@@ -220,4 +220,28 @@ describe("RFC-0028 grid", () => {
         await tick(150);
         expect(names(grid)).toEqual(["Cy"]);
     });
+
+    it("keeps an OR choice made before any condition, across reopening the menu", async () => {
+        const grid = createGrid({
+            data,
+            columns: [columns[0]!, { ...columns[1]!, filter: "multi" as const }],
+            filtering: { enabled: true },
+        }) as any;
+        document.body.append(grid);
+        await tick(150);
+        const toggleMenu = async () => {
+            grid.querySelector('[data-column-id="team"] wsx-ac-filter-icon')!.parentElement!.click();
+            await tick(150);
+        };
+        const join = () =>
+            document.querySelector<HTMLSelectElement>('.ac-grid-filter-menu-portal select[aria-label="Combine conditions"]');
+
+        await toggleMenu();
+        type(join()!, "OR", "change");
+        await toggleMenu();
+        expect(join()).toBeNull();
+        await toggleMenu();
+        expect(join()!.value).toBe("OR");
+        expect(grid.getFilterState().columnFilters.team).toBe("");
+    });
 });

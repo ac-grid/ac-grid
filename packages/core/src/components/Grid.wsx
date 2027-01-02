@@ -31,7 +31,7 @@ import { resolveHeaderContent } from "../utils/resolve-header-content";
 import { renderComponent } from "../utils/render-component";
 import { ComponentPortal } from "../utils/component-portal";
 import type { GridComponentsConfig } from "../types/components";
-import type { FilterState, GridFilteringConfig, ColumnFilterValue, FilterCondition } from "../types/filtering";
+import type { FilterState, GridFilteringConfig, ColumnFilterValue, FilterCondition, MultiFilterModel } from "../types/filtering";
 import { createAdvancedFilter } from "./advanced-filter";
 import type { GridResizingConfig } from "../types/resizing";
 import type { GridVirtualizationConfig, VirtualizerState } from "../types/virtualization";
@@ -2188,6 +2188,7 @@ export class Grid extends LightComponent {
 
     private filterMenuContainer: HTMLElement | null = null;
     private filterMenuPortal: ComponentPortal = new ComponentPortal();
+    private multiFilterOperators = new Map<string, MultiFilterModel["operator"]>();
 
     private updateFilterMenuPortal() {
         if (this.openFilterMenu && this.activeFilterColumn) {
@@ -2239,6 +2240,8 @@ export class Grid extends LightComponent {
                         column,
                         params: columnDef.filterParams,
                         value: filterParams.value,
+                        operator: this.multiFilterOperators.get(column.id),
+                        onOperatorChange: (operator) => this.multiFilterOperators.set(column.id, operator),
                         columnValues: () =>
                             this.table?.getCoreRowModel().flatRows.map((row) => row.getValue(column.id)) ?? [],
                         onChange: (value) => this.setColumnFilter(column.id, value),
