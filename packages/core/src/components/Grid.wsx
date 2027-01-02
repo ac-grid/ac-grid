@@ -4181,6 +4181,7 @@ export class Grid extends LightComponent {
             }
         }
 
+        this.replayRenderIfBusy();
         this.editingState = { rowId, columnId, value: initialValue, error: undefined };
         this._editingConfig.onEditStart?.(rowId, columnId);
         // editingState is @state, so re-render happens automatically;
@@ -4196,6 +4197,7 @@ export class Grid extends LightComponent {
         const validation = validateEditValue(newValue, row, columnDef?.validateEdit);
 
         if (!validation.valid) {
+            this.replayRenderIfBusy();
             this.editingState = {
                 ...this.editingState,
                 value: newValue,
@@ -4237,6 +4239,7 @@ export class Grid extends LightComponent {
     }
 
     public cancelEdit(notify = true, restoreFocus = true) {
+        this.replayRenderIfBusy();
         const { rowId, columnId } = this.editingState;
         if (rowId && columnId && notify) {
             this._editingConfig.onEditCancel?.(rowId, columnId);

@@ -287,4 +287,67 @@ describe("Grid Cell Editing", () => {
         });
     });
 
+    // A WSX render stays in progress for a frame after its DOM is on screen.
+    describe("transitions during a render", () => {
+        const editor = (grid: any) =>
+            (grid.shadowRoot || grid).querySelector("wsx-ac-cell-editor");
+
+        async function mountGrid(columns: unknown[] = TEST_COLUMNS) {
+            const grid = createEditingGrid();
+            grid.columns = columns;
+            container.appendChild(grid);
+            await waitFor(() => {
+                expect((grid.shadowRoot || grid).textContent).toContain("Alice");
+                expect(grid._isRendering).toBe(false);
+            });
+            return grid;
+        }
+
+        async function editInsideRenderWindow(columns?: unknown[]) {
+            const grid = await mountGrid(columns);
+            grid.startEdit("u1", "name");
+            await waitFor(
+                () => {
+                    expect(editor(grid)).toBeTruthy();
+                    expect(grid._isRendering).toBe(true);
+                },
+                { interval: 1 },
+            );
+            return grid;
+        }
+
+        it("removes the editor on cancelEdit", async () => {
+            const grid = await editInsideRenderWindow();
+            grid.cancelEdit();
+            await waitFor(() => expect(editor(grid)).toBeFalsy());
+        });
+
+        it("removes the editor on a successful saveEdit", async () => {
+            const grid = await editInsideRenderWindow();
+            grid.saveEdit("Bob");
+            await waitFor(() => expect(editor(grid)).toBeFalsy());
+        });
+
+        it("shows the editor on startEdit", async () => {
+            const grid = await mountGrid();
+            grid.rerender();
+            await waitFor(() => expect(grid._isRendering).toBe(true), {
+                interval: 1,
+            });
+            grid.startEdit("u1", "name");
+            await waitFor(() => expect(editor(grid)).toBeTruthy());
+        });
+
+        it("shows the validation error on a failed saveEdit", async () => {
+            const grid = await editInsideRenderWindow([
+                { ...TEST_COLUMNS[0], validateEdit: () => "Required" },
+            ]);
+            grid.saveEdit("");
+            // WSX defers repainting a focused input until it blurs, and the editor focuses a frame late.
+            await waitFor(() => {
+                editor(grid).querySelector("input")?.blur();
+                expect((grid.shadowRoot || grid).textContent).toContain("Required");
+            });
+        });
+    });
 });

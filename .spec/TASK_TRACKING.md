@@ -90,10 +90,6 @@
   - [ ] Multi Filter AND/OR 组合
   - [ ] 与 0003 文本过滤共存
   - [ ] 大数据集 Set Filter 虚拟列表
-- [x] Track RFC 0032: AI toolkit (RFC 0032)
-  - [x] 可插拔 provider（宿主异步函数）
-  - [x] `askGrid` / `applyGridSuggestion` 过滤与排序建议
-  - [x] 行数据默认不交给 provider（显式 opt-in）
 - [ ] Implement RFC 0036: Demo and E2E quality remediation (RFC 0036)
 - [ ] Implement RFC 0037: Dev port assignment and Spark registration (RFC 0037)
 - [ ] Implement RFC 0038: RFC-0005 虚拟滚动验证计划 (RFC 0038)
@@ -171,6 +167,13 @@
   - [x] `getRows(params)` 异步数据源接口
   - [x] 缓存块 (block) 与预取
   - [x] 与 0020 树形懒加载、0024 透视服务端模式
+- [x] Track RFC 0032: AI toolkit (RFC 0032)
+  - [x] 可插拔 provider（宿主异步函数）
+  - [x] `askGrid` / `applyGridSuggestion` 过滤与排序建议
+  - [x] 行数据默认不交给 provider（显式 opt-in）
+
+- [x] Implement RFC 0060: Replay grid renders requested during editing transitions (RFC 0060)
+
 
 
 

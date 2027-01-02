@@ -497,3 +497,4 @@ MIT License
 | 0057 | [apps/site typecheck, lint and test failures](rfc/completed/0057-site-checks-green.md) | Implemented |
 | 0058 | [Runtime test of the ECharts adapter on ECharts 6](rfc/completed/0058-echarts-adapter-runtime-test.md) | Implemented |
 | 0059 | [CI quality gates for pull requests](rfc/0059-ci-quality-gates.md) | Approved |
+| 0060 | [Replay grid renders requested during editing transitions](rfc/completed/0060-editing-render-replay.md) | Implemented |
