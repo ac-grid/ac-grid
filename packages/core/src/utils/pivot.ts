@@ -1,4 +1,4 @@
-import type { ColumnPinningState } from "@tanstack/table-core";
+import type { ColumnPinningState, VisibilityState } from "@tanstack/table-core";
 import type { ColumnDef } from "../types/column";
 import type { GridPivotConfig } from "../types/pivot";
 import { resolveColumnId } from "./column-sizing";
@@ -6,6 +6,8 @@ import { resolveColumnId } from "./column-sizing";
 export interface PivotResult {
     columns: ColumnDef<any, any>[];
     rows: Array<Record<string, unknown>>;
+    /** Id of each row, built from its dimension values so it survives data changes. */
+    rowIds: string[];
     /** Value column id to the ids of the columns generated from it. */
     sources: Map<string, string[]>;
 }
@@ -117,6 +119,7 @@ export function pivotData(
     });
 
     return {
+        rowIds: [...groups.keys()].map((key) => `pivot-row:${key}`),
         columns: [...dimensions.map((id) => pivotColumn(byId.get(id), id)), ...valueColumns],
         rows,
         sources,
@@ -148,4 +151,33 @@ export function collapsePivotPinning(
         return result;
     };
     return { left: collapse(pinning.left), right: collapse(pinning.right) };
+}
+
+/** Removes pins left on columns generated from `sourceId`, including ones no longer in the result. */
+export function dropGeneratedPins(pinning: ColumnPinningState, sourceId: string): ColumnPinningState {
+    const generatedFromSource = (id: string) =>
+        id.startsWith("pivot:") && JSON.parse(id.slice("pivot:".length)).at(-1) === sourceId;
+    const drop = (ids: string[] = []) => ids.filter((id) => !generatedFromSource(id));
+    return { left: drop(pinning.left), right: drop(pinning.right) };
+}
+
+/** A hidden value column hides every column generated from it. */
+export function expandPivotVisibility(visibility: VisibilityState, sources: Map<string, string[]>): VisibilityState {
+    const result = { ...visibility };
+    for (const [source, generated] of sources) {
+        if (visibility[source] === false) for (const id of generated) result[id] = false;
+    }
+    return result;
+}
+
+/** Inverse of `expandPivotVisibility`: the source is hidden only while all its columns are. */
+export function collapsePivotVisibility(visibility: VisibilityState, sources: Map<string, string[]>): VisibilityState {
+    const result = { ...visibility };
+    for (const [source, generated] of sources) {
+        delete result[source];
+        if (!generated.every((id) => result[id] === false)) continue;
+        for (const id of generated) delete result[id];
+        result[source] = false;
+    }
+    return result;
 }

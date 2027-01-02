@@ -81,6 +81,89 @@ describe("Grid pivot mode (RFC-0024)", () => {
         expect(right()).toEqual(["Sales"]);
     });
 
+    it("pins and unpins by source column id", () => {
+        const grid = mount();
+        const sides = () =>
+            [grid.table.getLeftLeafColumns(), grid.table.getRightLeafColumns()].map((side: any[]) =>
+                side.map((c) => c.columnDef.header),
+            );
+
+        grid.pinColumn("sales", "left");
+        expect(grid.getPinnedColumns()).toEqual({ left: ["region", "sales"], right: [] });
+        expect(sides()).toEqual([["Region", "2024 · Sales", "2025 · Sales"], []]);
+
+        grid.unpinColumn("sales");
+        expect(grid.getPinnedColumns()).toEqual({ left: ["region"], right: [] });
+        expect(sides()).toEqual([["Region"], []]);
+    });
+
+    it("drops leftover generated pins when the source column is repinned", () => {
+        const grid = mount();
+        const [first] = grid.table.getRightLeafColumns();
+        grid.unpinColumn(first.id);
+
+        grid.pinColumn("sales", "left");
+
+        expect(grid.getPinnedColumns()).toEqual({ left: ["region", "sales"], right: [] });
+    });
+
+    it("keeps the selected group selected when data is replaced", () => {
+        const grid = mount({ selection: { enabled: true, mode: "single" } });
+        grid.selectRow(grid.table.getRowModel().rows[1].id);
+
+        grid.data = [{ region: "North", year: 2024, sales: 1 }, ...[...data].reverse()];
+
+        expect(grid.getSelectedRows().map((row: any) => row.original.region)).toEqual(["West"]);
+    });
+
+    it("keeps a hidden value column hidden in the pivot result", () => {
+        const grid = mount({ pivot: { pivotMode: false } });
+        grid.table.getColumn("sales").toggleVisibility(false);
+
+        grid.pivotConfig = { pivotMode: true };
+        expect(headers(grid)).toEqual(["Region"]);
+
+        grid.pivotConfig = { pivotMode: false };
+        expect(headers(grid)).toEqual(["Region", "Year"]);
+    });
+
+    it("lets one generated column be shown again and hidden as a whole", () => {
+        const grid = mount();
+        const generated = grid.table.getAllLeafColumns().filter((c: any) => c.id.startsWith("pivot:"));
+        const toggle = (index: number, visible: boolean) =>
+            grid.table.getColumn(generated[index].id).toggleVisibility(visible);
+
+        toggle(0, false);
+        toggle(1, false);
+        grid.pivotConfig = { pivotMode: false };
+        expect(headers(grid)).toEqual(["Region", "Year"]);
+
+        grid.pivotConfig = { pivotMode: true };
+        toggle(0, true);
+        expect(headers(grid)).toEqual(["Region", "2024 · Sales"]);
+    });
+
+    it("ignores paste", async () => {
+        const grid = mount({ clipboard: { enabled: true } });
+        grid.editingConfig = { enabled: true };
+        const row = grid.table.getRowModel().rows[0];
+        grid.activeClipboardCell = { rowId: row.id, columnId: "region" };
+
+        await grid.handleClipboardPaste({ preventDefault() {}, clipboardData: { getData: () => "North" } });
+
+        expect(values(grid)[0]).toEqual(["East", 5, 30]);
+        expect(data[0]).toEqual({ region: "East", year: 2024, sales: 5 });
+    });
+
+    it("ignores column drag reordering", () => {
+        const grid = mount();
+
+        grid.handleColumnDragEnd("sales", "region");
+        grid.pivotConfig = { pivotMode: false };
+
+        expect(headers(grid)).toEqual(["Region", "Year", "Sales"]);
+    });
+
     it("does not write aggregates back into the source records", () => {
         const onEditStart = vi.fn();
         const grid = mount();

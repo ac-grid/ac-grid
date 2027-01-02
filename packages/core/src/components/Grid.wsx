@@ -98,7 +98,14 @@ import {
 import type { EditorProps } from "../types/editing";
 import { parseTsv, serializeTsv } from "../utils/clipboard";
 import { downloadFile, rowsToCsv } from "../utils/export";
-import { collapsePivotPinning, expandPivotPinning, pivotData } from "../utils/pivot";
+import {
+    collapsePivotPinning,
+    collapsePivotVisibility,
+    dropGeneratedPins,
+    expandPivotPinning,
+    expandPivotVisibility,
+    pivotData,
+} from "../utils/pivot";
 import type { GridPivotConfig } from "../types/pivot";
 import {
     draggable,
@@ -1382,6 +1389,12 @@ export class Grid extends LightComponent {
         return this.pivotSources ? collapsePivotPinning(pinning, this.pivotSources) : pinning;
     }
 
+    private get tableVisibility(): VisibilityState {
+        return this.pivotSources
+            ? expandPivotVisibility(this.columnVisibility, this.pivotSources)
+            : this.columnVisibility;
+    }
+
     // Grouping config
     get groupingConfig(): GridGroupingConfig | undefined {
         return this._groupingConfigIsSet ? this._groupingConfig : undefined;
@@ -2345,10 +2358,11 @@ export class Grid extends LightComponent {
                 columnSizingInfo: this.columnSizingInfo ?? DEFAULT_COLUMN_SIZING_INFO,
                 pagination: this.pagination,
                 rowSelection: this.rowSelection,
-                columnVisibility: this.columnVisibility,
+                columnVisibility: this.tableVisibility,
             },
             onColumnVisibilityChange: (updater) => {
-                this.columnVisibility = typeof updater === "function" ? updater(this.columnVisibility) : updater;
+                const next = typeof updater === "function" ? updater(this.tableVisibility) : updater;
+                this.columnVisibility = this.pivotSources ? collapsePivotVisibility(next, this.pivotSources) : next;
                 this.updateTable();
             },
             enableColumnResizing: isResizingEnabled,
@@ -2478,7 +2492,7 @@ export class Grid extends LightComponent {
             getRowId: this.treeModel
                 ? this.treeModel.getRowId
                 : pivot
-                  ? (_row, index) => `pivot-row-${index}`
+                  ? (_row, index) => pivot.rowIds[index]
                   : (row) => row.userId || String(Math.random()),
             onStateChange: () => {},
             renderFallbackValue: null,
@@ -3550,7 +3564,9 @@ export class Grid extends LightComponent {
         if (!this.isPinningEnabled && position !== false) {
             return;
         }
-        const next = this.storedPinning(pinColumnInState(this.tablePinning, columnId, position));
+        // A pivoted value column is not in the table, so its id applies to the stored state.
+        const base = this.pivotSources?.has(columnId) ? this.columnPinning : this.tablePinning;
+        const next = this.storedPinning(pinColumnInState(dropGeneratedPins(base, columnId), columnId, position));
         this.columnPinning = next;
         this._pinningConfig?.onPinningChange?.(next);
         this.updateTable();
