@@ -1,12 +1,12 @@
 import type { PaginationState, SortingState } from "@tanstack/table-core";
-import type { FilterCondition } from "./filtering";
+import type { ColumnFilterValue } from "./filtering";
 
 export interface GridState {
   stateVersion: 1;
   columnSizing: Record<string, number>;
   columnOrder: string[];
   sorting: SortingState;
-  columnFilters: Record<string, FilterCondition | string>;
+  columnFilters: Record<string, ColumnFilterValue>;
   globalFilter: string;
   pagination: PaginationState;
   scrollTop: number;

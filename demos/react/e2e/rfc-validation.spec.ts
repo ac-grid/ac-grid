@@ -1379,3 +1379,88 @@ test("RFC-0025 downloads a readable Excel workbook", async ({ page }) => {
     expect(workbook.worksheets[0].getCell("A1").value).toBe("First Name");
     expect(workbook.worksheets[0].getCell("A2").value).toBe(firstName);
 });
+
+test.describe("RFC-0028 advanced filtering", () => {
+    const open = async (page: Page, columnId: string) => {
+        // The grid swaps its header after a filter change; click the node that stays.
+        await domQuiet(page);
+        const header = page.locator(`.grid-header [role="columnheader"][data-column-id="${columnId}"]`);
+        await header.hover();
+        await header.locator("wsx-ac-filter-icon").click();
+        return page.locator(".ac-grid-filter-menu-portal");
+    };
+    const close = async (page: Page) => {
+        await page.locator(".grid-status-bar").click();
+        await expect(page.locator(".ac-grid-filter-menu-portal")).toHaveCount(0);
+    };
+
+    test.beforeEach(async ({ page }) => {
+        await page.goto("/?rfc=0028");
+        await gridReady(page);
+    });
+
+    test("RFC-0028 set filter searches a long virtualized list and filters rows", async ({ page }) => {
+        const status = page.locator('.grid-status-bar [data-status-panel="rowCount"]');
+        const menu = await open(page, "lastName");
+        await expect(menu.locator(".filter-set-row")).toHaveCount(14);
+        const list = menu.locator(".filter-set-list");
+        expect((await list.boundingBox())!.height).toBeLessThanOrEqual(192);
+        const first = await menu.locator(".filter-set-row").first().innerText();
+        await list.evaluate((element) => (element.scrollTop = element.scrollHeight));
+        await expect(menu.locator(".filter-set-row").first()).not.toHaveText(first);
+        await expect(menu.locator(".filter-set-row")).not.toHaveCount(0);
+
+        await menu.getByRole("checkbox", { name: "Select all" }).click();
+        await expect(status).toHaveText("Rows: 0 of 1000");
+        await menu.getByRole("searchbox").pressSequentially(" 999");
+        await menu.locator(".filter-set-row input").click();
+        await expect(status).toHaveText("Rows: 1 of 1000");
+    });
+
+    test("RFC-0028 multi filter combines conditions with OR and coexists with a set filter", async ({ page }) => {
+        const status = page.locator('.grid-status-bar [data-status-panel="rowCount"]');
+        const count = async () => Number(/Rows: (\d+)/.exec(await status.innerText())![1]);
+        const statusMenu = await open(page, "status");
+        await statusMenu.getByRole("checkbox", { name: "single" }).click();
+        await expect(status).toHaveText(/ of 1000$/);
+        const bySet = await count();
+        await close(page);
+
+        const name = (await page.locator('.grid-body .grid-cell[data-column-id="firstName"]').first().innerText()).trim();
+        const menu = await open(page, "firstName");
+        const text = menu.locator("input.filter-input:not([type=search])");
+        await text.pressSequentially(name);
+        await expect(status).not.toHaveText(`Rows: ${bySet} of 1000`);
+        // Every keystroke filters; read the count after the last one has rendered.
+        await domQuiet(page);
+        const byText = await count();
+        expect(byText).toBeLessThan(bySet);
+
+        // AND with an emptied set list matches nothing; OR falls back to the text condition.
+        await menu.getByRole("checkbox", { name: "Select all" }).click();
+        await expect(status).toHaveText("Rows: 0 of 1000");
+        await menu.getByRole("combobox", { name: "Combine conditions" }).selectOption("OR");
+        await expect(status).toHaveText(`Rows: ${byText} of 1000`);
+    });
+
+    test("RFC-0028 filters number and date ranges", async ({ page }) => {
+        const status = page.locator('.grid-status-bar [data-status-panel="rowCount"]');
+        const menu = await open(page, "joined");
+        await menu.locator("wsx-ac-dropdown").click();
+        await page.getByText("In range", { exact: true }).click();
+        await menu.locator("input.filter-input").first().fill("2026-01-02");
+        await menu.locator("input.filter-input-to").fill("2026-01-03");
+        // 1000 rows over 28 days: days 2 and 3 hold 36 rows each.
+        await expect(status).toHaveText("Rows: 72 of 1000");
+        await close(page);
+
+        const ages = await open(page, "age");
+        await ages.locator("wsx-ac-dropdown").click();
+        await page.getByText("In range", { exact: true }).click();
+        await ages.locator("input.filter-input").first().fill("20");
+        await ages.locator("input.filter-input-to").fill("20");
+        const cells = page.locator('.grid-body .grid-cell[data-column-id="age"]');
+        await expect(cells.filter({ hasNotText: /^\s*20\s*$/ })).toHaveCount(0);
+        await expect(cells.first()).toHaveText("20");
+    });
+});

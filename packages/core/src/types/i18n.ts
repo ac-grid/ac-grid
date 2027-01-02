@@ -45,6 +45,19 @@ export interface I18nMessages {
     "grid.filter.endsWith": string;
     "grid.filter.blank": string;
     "grid.filter.notBlank": string;
+    "grid.filter.inRange": string;
+    "grid.filter.after": string;
+    "grid.filter.before": string;
+    "grid.filter.to": string;
+    "grid.filter.search": string;
+    "grid.filter.selectAll": string;
+    "grid.filter.blanks": string;
+    "grid.filter.loading": string;
+    "grid.filter.loadError": string;
+    "grid.filter.noMatches": string;
+    "grid.filter.combine": string;
+    "grid.filter.and": string;
+    "grid.filter.or": string;
 
     // 列操作
     "grid.column.dragToReorder": string;

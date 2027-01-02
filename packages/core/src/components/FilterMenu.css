@@ -69,3 +69,49 @@
 .filter-input[type="number"]::-webkit-outer-spin-button:active {
     background-color: var(--ac-grid-primary, #2196f3);
 }
+
+/* ========== Set / Multi filter (RFC-0028) ========== */
+.filter-menu > :not(style) + * {
+    margin-top: 8px;
+}
+
+.filter-set {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 220px;
+}
+
+.filter-set-all,
+.filter-set-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    cursor: pointer;
+}
+
+.filter-set-list {
+    max-height: 192px;
+    overflow-y: auto;
+}
+
+.filter-set-spacer {
+    position: relative;
+}
+
+.filter-set-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    white-space: nowrap;
+}
+
+.filter-set-row span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.filter-set-status:empty {
+    display: none;
+}

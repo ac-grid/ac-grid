@@ -84,13 +84,12 @@
 ## Active
 
 - [ ] Track RFC 0016: Theme system architecture (RFC 0016)
-- [x] Track RFC 0025: Advanced Excel export (RFC 0025)
-  - [x] `exportDataAsExcel()` API
-  - [x] 列宽、字体、背景色映射
-  - [x] 可选依赖 `exceljs`（按需加载）
-  - 分组/透视行重塑不在 RFC 0025 范围内
 - [ ] Track RFC 0026: Context and column menus (RFC 0026)
-- [ ] Track RFC 0028: Advanced filtering (RFC 0028)
+- [x] Track RFC 0028: Advanced filtering (RFC 0028)
+  - [ ] `filter: 'agSetColumnFilter'` 等价注册
+  - [ ] Multi Filter AND/OR 组合
+  - [ ] 与 0003 文本过滤共存
+  - [ ] 大数据集 Set Filter 虚拟列表
 - [ ] Track RFC 0031: Server-side row model (RFC 0031)
 - [ ] Track RFC 0032: AI toolkit (RFC 0032)
 - [ ] Implement RFC 0036: Demo and E2E quality remediation (RFC 0036)
@@ -160,6 +159,12 @@
   - [x] 内置 panels：`columns`, `filters`, `aggregation`
   - [x] `statusBar: { statusPanels: [...] }`
   - [x] 主题 token 一致（0016）
+- [x] Track RFC 0025: Advanced Excel export (RFC 0025)
+  - [x] `exportDataAsExcel()` API
+  - [x] 列宽、字体、背景色映射
+  - [x] 可选依赖 `exceljs`（按需加载）
+  - 分组/透视行重塑不在 RFC 0025 范围内
+
 
 
 

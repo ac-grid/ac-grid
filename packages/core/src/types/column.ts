@@ -1,5 +1,5 @@
 import type { ColumnDef as TanStackColumnDef, Row } from "@tanstack/table-core";
-import type { FilterFn, FilterType } from "./filtering";
+import type { FilterFn, FilterType, MultiFilterParams, SetFilterParams } from "./filtering";
 import type { EditorProps, EditorType } from "./editing";
 import type { ComponentType } from "./components";
 import type { GridAggregationFn, GridAggregationName } from "./grouping";
@@ -27,6 +27,9 @@ export type ColumnDef<TData, TValue = unknown> = Override<
      * 过滤类型
      */
     filterType?: FilterType;
+    /** Built-in filter (overrides `filterType`) or a custom filter component (RFC-0028). */
+    filter?: FilterType | "agSetColumnFilter" | ComponentType;
+    filterParams?: SetFilterParams | MultiFilterParams;
     /**
      * 是否启用本列过滤
      */
