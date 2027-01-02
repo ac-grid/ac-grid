@@ -355,6 +355,30 @@ test.describe("RFC validation demos (browser)", () => {
         await expect(cell).toHaveText(`${original} Saved`);
     });
 
+    test("RFC-0060 closes the editor when Escape is pressed while it is still rendering", async ({ page }) => {
+        await page.goto("/?rfc=0060");
+        await gridReady(page);
+        const cell = page.locator('.grid-row .grid-cell[data-column-id="firstName"]').first();
+        const original = await cell.innerText();
+        // The observer runs as soon as the editor is inserted, inside the render that created it.
+        await page.evaluate(() => {
+            const observer = new MutationObserver(() => {
+                const input = document.querySelector("wsx-ac-cell-editor input");
+                if (!input) return;
+                observer.disconnect();
+                document.body.dataset.escapeSent = "true";
+                input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+        });
+
+        await cell.dblclick();
+        // Without this the checks below can pass before the editor ever appears.
+        await expect(page.locator("body")).toHaveAttribute("data-escape-sent", "true");
+        await expect(page.locator("wsx-ac-cell-editor")).toHaveCount(0);
+        await expect(cell).toHaveText(original);
+    });
+
     test("RFC-0012 keeps keyboard focus after the grid re-renders and moves it with the arrow keys", async ({ page }) => {
         await page.goto("/?rfc=0012");
         await gridReady(page);

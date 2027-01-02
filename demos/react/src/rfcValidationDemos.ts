@@ -50,6 +50,7 @@ export const RFC_VALIDATION_ORDER = [
   "0054",
   "0048",
   "0049",
+  "0060",
 ] as const;
 
 export type RfcValidationId = (typeof RFC_VALIDATION_ORDER)[number];
@@ -988,6 +989,23 @@ export const RFC_VALIDATION_SPECS: Record<RfcValidationId, RfcValidationSpec> =
         className: "h-full w-full",
         pagination: { enabled: true, pageSize: 10, pageSizeOptions: [10, 20] },
       }),
+    },
+    "0060": {
+      id: "0060",
+      title: "Editing render replay",
+      multicaIssue: "DEV-423",
+      hint: "双击编辑后立即按 Esc：即使表格仍在渲染，编辑框也应关闭。",
+      rowCount: 50,
+      showGlobalSearch: false,
+      columns: PERSON_COLUMNS.slice(0, 4),
+      buildOptions: (data, columns) => ({
+        data,
+        columns,
+        className: "h-full w-full",
+      }),
+      afterMount: (grid) => {
+        grid.editingConfig = { enabled: true, mode: "doubleClick" };
+      },
     },
   };
 

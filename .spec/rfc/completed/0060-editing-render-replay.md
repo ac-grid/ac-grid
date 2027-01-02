@@ -30,8 +30,13 @@ Add four regressions to `packages/core/test/editing.test.ts` that act inside the
 
 In `packages/core/src/components/Grid.wsx`, call `this.replayRenderIfBusy()` before each of the three editing state writes. Add a patch changeset for `@ac-grid/core`.
 
+### Task 3
+
+Add the `/?rfc=0060` demo (the RFC-0009 scenario), a browser test that presses Escape while the editor is still rendering, its RFC-0034 matrix row and its `ac-grid` skill row.
+
 ## Acceptance
 
 - The four new tests fail without the source change and pass with it.
 - The RFC-0009 E2E test passes when repeated.
+- The RFC-0060 E2E test fails without the source change and passes with it.
 - `pnpm lint`, `test`, `build`, `check:public-exports`, `check:layer-deps` and `test:e2e` pass.

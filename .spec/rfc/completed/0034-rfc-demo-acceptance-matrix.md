@@ -79,6 +79,7 @@ AC Grid 建立「已完成 RFC 演示验收矩阵」（Demo Acceptance Matrix）
 | **0027** | 工具面板与状态栏 | `/?rfc=0027` | 侧边面板隐藏/恢复列、按列过滤、选择聚合；状态栏行数与聚合摘要随之更新，面板与状态栏在虚拟滚动区域之外 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0027 tool panels and status bar`) | ✅ 达标 |
 | **0028** | 高级过滤 | `/?rfc=0028` | Set Filter 虚拟列表可搜索并过滤；Multi Filter AND/OR；数字与日期范围过滤；与文本过滤共存 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0028 advanced filtering`) | ✅ 达标 |
 | **0029** | 集成图表 | `/?rfc=0029` | 拖选单元格范围并创建柱状图；图表显示所选行的姓名分类和年龄数据 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0029 creates a bar chart from selected grid data`) | ✅ 达标 |
+| **0060** | 编辑切换渲染重放 | `/?rfc=0060` | 编辑框刚插入、表格仍在渲染时按 Escape，编辑框关闭且单元格保留原值 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0060 closes the editor...`) | ✅ 达标 |
 
 ---
 

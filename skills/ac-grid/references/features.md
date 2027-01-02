@@ -43,6 +43,7 @@ Option keys for `createGrid`. Shapes come from `packages/core/src/utils/create-g
 | 0048 | Enter edit focus and value | Enter opens text, number, or date editor with focus and original value preserved |
 | 0049 | Enter edit trigger without keyboard navigation | `editTrigger: "enter"` or `"both"` starts edit when keyboard navigation is disabled |
 | 0054 | Pagination i18n after connection | Assigning a custom i18n manager to `PaginationControls` after connection updates its labels; assigning a falsy manager keeps the current one; with none, default messages stay |
+| 0060 | Editing render replay | No option: with `editingConfig` on, `startEdit`, `cancelEdit` and validation errors from `saveEdit` are painted even when called while the grid is rendering (`/?rfc=0060`) |
 
 ## Not implemented (draft or stretch)
 
