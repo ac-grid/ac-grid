@@ -107,7 +107,7 @@
 | 范围选择                 | Enterprise | ✅      | [0022](./rfc/completed/0022-range-selection.md)       | v1.1.0 |
 | 剪贴板操作               | Enterprise | ✅      | [0023](./rfc/completed/0023-clipboard-operations.md) | v1.1.0 |
 | 透视模式 (Pivot)         | Enterprise | 📝      | [0024](rfc/completed/0024-pivot-mode.md)                      | v1.2.0 |
-| Excel 导出（样式/公式，不含透视或分组行重塑）  | Enterprise | 🚧      | [0025](./rfc/0025-excel-export-advanced.md)           | v1.2.0 |
+| Excel 导出（样式/公式，不含透视或分组行重塑）  | Enterprise | ✅      | [0025](rfc/completed/0025-excel-export-advanced.md)           | v1.2.0 |
 | 右键/列菜单              | Enterprise | 📝      | [0026](./rfc/0026-context-menu-column-menu.md)        | v1.1.0 |
 | 工具面板 / 状态栏        | Enterprise | ✅      | [0027](rfc/completed/0027-tool-panels-status-bar.md)          | v1.2.0 |
 | 高级过滤 (Set/Multi)     | Enterprise | 📝      | [0028](./rfc/0028-advanced-filtering.md)              | v1.2.0 |

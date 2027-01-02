@@ -1,11 +1,11 @@
 # RFC-0025: Excel 高级导出
 
-**Status:** Draft
+**Status:** Implemented
 **状态**: 📝 草稿  
 **版本**: 1.2.0  
 **作者**: Albert Li  
 **日期**: 2026-06-28  
-**相关 RFC**: [0014](completed/0014-data-export.md)
+**相关 RFC**: [0014](0014-data-export.md)
 
 ## Summary
 
@@ -44,4 +44,4 @@ import, and macros are out of scope.
 ## 参考资料
 
 - [AG Grid Excel Export](https://www.ag-grid.com/javascript-data-grid/excel-export/)
-- [PARITY_MATRIX](../PARITY_MATRIX.md)
+- [PARITY_MATRIX](../../PARITY_MATRIX.md)

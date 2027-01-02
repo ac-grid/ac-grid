@@ -2072,9 +2072,10 @@ export class Grid extends LightComponent {
         const columns = (this.table?.getAllLeafColumns() || [])
             .filter(col => col.id !== "selection" && (!options.columns || options.columns.includes(col.id)))
             .map(col => ({ id: col.id, header: typeof col.columnDef.header === 'string' ? col.columnDef.header : col.id }));
-        const rows = options.exportMode === 'selected' ? this.getSelectedRows()
+        const coreRows = this.table?.getCoreRowModel().flatRows || [];
+        const rows = options.exportMode === 'selected' ? coreRows.filter(row => this.rowSelection[row.id])
             : options.exportMode === 'visible' ? this.table?.getRowModel().rows || []
-            : this.table?.getCoreRowModel().rows || [];
+            : coreRows;
         const data = rows.map(row => Object.fromEntries(columns.map(col => [col.id, row.getValue(col.id)])));
         await exportExcel(data, columns, options);
     }

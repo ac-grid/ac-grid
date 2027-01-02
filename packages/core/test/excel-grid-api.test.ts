@@ -60,6 +60,36 @@ describe('Grid API Excel export options', () => {
     expect(await workbookRows({ exportMode: 'selected', columns: ['city'] })).toEqual([['City']]);
   });
 
+  it('exports tree data according to all, selected, and visible row modes', async () => {
+    const grid = createGrid({
+      container: document.body,
+      data: [{ name: 'Root', path: ['Root'] }, { name: 'Child', path: ['Root', 'Child'] }],
+      columns: [{ accessorKey: 'name', header: 'Name' }],
+      treeData: true,
+      getDataPath: (row: { path: string[] }) => row.path,
+      selection: { enabled: true, mode: 'multiple' },
+    });
+    let blob: Blob | undefined;
+    vi.stubGlobal('URL', { createObjectURL: vi.fn((value: Blob) => { blob = value; return 'blob:test'; }), revokeObjectURL: vi.fn() });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const rows = async (options?: ExcelExportParams) => {
+      await grid.exportDataAsExcel(options);
+      const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as ArrayBuffer);
+        reader.onerror = reject;
+        reader.readAsArrayBuffer(blob!);
+      });
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(buffer as never);
+      return workbook.worksheets[0].getSheetValues().slice(1).map(row => (row as unknown[]).slice(1));
+    };
+    expect(await rows()).toEqual([['Name'], ['Root'], ['Child']]);
+    grid.selectRow('tree:["Root","Child"]');
+    expect(await rows({ exportMode: 'selected' })).toEqual([['Name'], ['Child']]);
+    expect(await rows({ exportMode: 'visible' })).toEqual([['Name'], ['Root']]);
+  });
+
   it('exports leaf columns under grouped headers', async () => {
     const grid = createGrid({
       container: document.body,
