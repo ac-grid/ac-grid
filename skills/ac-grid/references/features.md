@@ -35,6 +35,7 @@ Option keys for `createGrid`. Shapes come from `packages/core/src/utils/create-g
 | 0028 | Advanced filtering | column `filter: "set" \| "agSetColumnFilter" \| "multi" \| "number" \| "date"`, `filterParams: { values?, filters? }`; `grid.setColumnFilter(id, { type: "set", values })`, `{ type: "multi", operator: "AND" \| "OR", conditions }`, `{ operator: "inRange", value, valueTo }` |
 | 0029 | Integrated charts | `enableCharts: true`, `rangeSelection: { enabled: true }`, and `setupIntegratedCharts(grid, { adapter })`; create bar, line, or pie chart from selected range |
 | 0030 | Formulas | `createFormulaEngineFromMatrix(matrix)` then `engine.getValue(row, col)`; cycles return `#CYCLE!` |
+| 0031 | Server-side row model | `rowModelType: "serverSide"`, `serverSideDatasource: { getRows({ request, success, fail }) }`, `cacheBlockSize`; tree data with `isServerSideGroup` / `getServerSideGroupKey`; `grid.refreshServerSide()`. Needs a bounded grid height unless paginated |
 | 0033 | E2E test infrastructure | Playwright browser test harness in `demos/react` (`pnpm test:e2e`) with deterministic fixture data and completed-RFC coverage checks |
 | 0035 | RFC-0010 E2E coverage | Browser E2E validation for RFC-0010 grouping, count/avg/sum aggregations, and expand/collapse controls (`/?rfc=0010`) |
 | 0047 | Sorting disable | `sorting: { enabled: false }` turns sorting off for every column: header clicks do not reorder rows and no sort indicator renders |

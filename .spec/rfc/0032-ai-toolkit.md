@@ -4,7 +4,7 @@
 **版本**: TBD  
 **作者**: Albert Li  
 **日期**: 2026-06-28  
-**相关 RFC**: [0028](completed/0028-advanced-filtering.md), [0031](./0031-server-side-row-model.md)
+**相关 RFC**: [0028](completed/0028-advanced-filtering.md), [0031](completed/0031-server-side-row-model.md)
 
 ## 概述
 

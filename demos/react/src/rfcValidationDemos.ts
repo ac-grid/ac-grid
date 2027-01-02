@@ -44,6 +44,7 @@ export const RFC_VALIDATION_ORDER = [
   "0028",
   "0029",
   "0030",
+  "0031",
   "0047",
   "0054",
   "0048",
@@ -784,6 +785,36 @@ export const RFC_VALIDATION_SPECS: Record<RfcValidationId, RfcValidationSpec> =
         pinning: { enabled: true },
         grouping: { enabled: true, initialGrouping: ["lastName"] },
         pivot: { pivotMode: true },
+      }),
+    },
+    "0031": {
+      id: "0031",
+      title: "Server-side row model",
+      multicaIssue: "DEV-33",
+      hint: "1000 行只按块从模拟服务端读取；滚动加载后续块，点击 Age 表头由服务端排序。",
+      rowCount: 1000,
+      showGlobalSearch: false,
+      columns: PERSON_COLUMNS.slice(0, 3),
+      buildOptions: (data, columns) => ({
+        data: [],
+        columns,
+        className: "h-full w-full",
+        sorting: { enabled: true },
+        virtualization: { enabled: true, rowHeight: 35 },
+        rowModelType: "serverSide",
+        cacheBlockSize: 50,
+        serverSideDatasource: {
+          getRows: ({ request, success }) => {
+            const [sort] = request.sortModel;
+            const rows = sort
+              ? [...data].sort((a, b) => {
+                  const key = sort.id as keyof Person;
+                  return String(a[key]).localeCompare(String(b[key]), undefined, { numeric: true }) * (sort.desc ? -1 : 1);
+                })
+              : data;
+            setTimeout(() => success({ rowData: rows.slice(request.startRow, request.endRow), rowCount: rows.length }), 100);
+          },
+        },
       }),
     },
     "0029": {

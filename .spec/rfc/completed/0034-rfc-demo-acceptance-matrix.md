@@ -61,6 +61,7 @@ AC Grid 建立「已完成 RFC 演示验收矩阵」（Demo Acceptance Matrix）
 | **0020** | 树形数据 | `/?rfc=0020` | 1. 三层树初始折叠仅显示根层<br>2. 点击展开/折叠逐层显示与收起子节点并保持顺序<br>3. 行缩进由 depth 驱动（0px / 20px / 40px） | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0020 renders a three-level tree...`) | ✅ 达标 |
 | **0021** | 主从表格 | `/?rfc=0021` | 主行展开后紧随子表格，收到该行数据；折叠后移除；排序后详情跟随主行；非主行无展开按钮；虚拟滚动高度计入详情高度 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0021 ...`) | ✅ 达标 |
 | **0030** | 单元格公式引擎 | `/?rfc=0030` | 独立引擎（未接入 Grid）：可编辑公式表输入数字与 `=` 公式；SUM、AVG、MAX-MIN、COUNT 求值；`#DIV/0!`、`#NAME?`、`#CYCLE!` 及环路消除后恢复；改动输入后依赖格增量重算 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0030 formula engine` 下 5 个用例) | ✅ 达标 |
+| **0031** | 服务端行模型 | `/?rfc=0031` | 行按块从数据源读取；滚动到末尾才请求末尾块；点击表头由服务端排序 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0031 loads server blocks...`) | ✅ 达标 |
 | **0047** | 禁用排序 | `/?rfc=0047` | 设置 `sorting.enabled=false` 后，点击表头不改变行顺序，也不显示排序指示器 | `demos/react/e2e/rfc-validation.spec.ts` (`sorting.enabled=false keeps row order and hides sort indicators (RFC-0047)`) | ✅ 达标 |
 | **0048** | Enter 编辑焦点与原值 | `/?rfc=0048` | text、number、date 三类编辑器按 Enter 后均获得焦点并保留原值 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0048 focuses ...`) | ✅ 达标 |
 | **0049** | 无键盘导航时 Enter 触发编辑 | `/?rfc=0049` | enter/both 在键盘导航关闭时启动编辑；doubleClick 不响应 Enter；开启导航时只启动一次 | `demos/react/e2e/rfc-validation.spec.ts` (`RFC-0049 ...`) | ✅ 达标 |

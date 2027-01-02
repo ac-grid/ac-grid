@@ -15,6 +15,7 @@ import type { GridI18nConfig } from "./i18n";
 import type { GridStatePersistence } from "./grid-state";
 import type { KeyboardNavigationMode } from "../utils/keyboard-navigation";
 import type { GridMasterDetailOptions } from "./master-detail";
+import type { IServerSideDatasource, RowModelType } from "../types/server-side";
 import type { TreeDataPath } from "../utils/tree-data";
 import type { GetContextMenuItems, GetMainMenuItems } from "./menu";
 import type { SideBarDef, StatusBarDef } from "./tool-panels";
@@ -49,6 +50,15 @@ export interface GridConfiguration<TData = unknown> extends GridMasterDetailOpti
   className?: string;
   ariaLabel?: string;
   ariaDescription?: string;
+  /** Where rows come from (RFC-0031); `serverSide` needs `serverSideDatasource`. */
+  rowModelType?: RowModelType;
+  serverSideDatasource?: IServerSideDatasource<TData>;
+  /** Rows per server request (default: 100). */
+  cacheBlockSize?: number;
+  /** Server-side tree data: whether a row has children to load. */
+  isServerSideGroup?: (data: TData) => boolean;
+  /** Server-side tree data: the row's segment of `groupKeys`. */
+  getServerSideGroupKey?: (data: TData) => string;
   enableKeyboardNavigation?: boolean;
   keyboardNavigationMode?: KeyboardNavigationMode;
 }

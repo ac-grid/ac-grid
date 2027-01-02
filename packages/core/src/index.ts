@@ -24,6 +24,13 @@ export type {
 export type { GridResizingConfig } from "./types/resizing";
 export type { GridState, GridStateKey, GridStatePatch, GridStatePersistence, GridStateStorage } from "./types/grid-state";
 export type { GridVirtualizationConfig } from "./types/virtualization";
+export type {
+  RowModelType,
+  IServerSideDatasource,
+  IServerSideGetRowsParams,
+  IServerSideLoadResult,
+  IServerSideRequest,
+} from "./types/server-side";
 export type { TreeDataPath, TreeDataModel, TreeNodeInfo } from "./utils/tree-data";
 export type {
   GridPaginationConfig,

@@ -90,7 +90,6 @@
   - [ ] Multi Filter AND/OR 组合
   - [ ] 与 0003 文本过滤共存
   - [ ] 大数据集 Set Filter 虚拟列表
-- [ ] Track RFC 0031: Server-side row model (RFC 0031)
 - [ ] Track RFC 0032: AI toolkit (RFC 0032)
 - [ ] Implement RFC 0036: Demo and E2E quality remediation (RFC 0036)
 - [ ] Implement RFC 0037: Dev port assignment and Spark registration (RFC 0037)
@@ -164,6 +163,12 @@
   - [x] 列宽、字体、背景色映射
   - [x] 可选依赖 `exceljs`（按需加载）
   - 分组/透视行重塑不在 RFC 0025 范围内
+- [x] Track RFC 0031: Server-side row model (RFC 0031)
+  - [x] `rowModelType: 'serverSide'`
+  - [x] `getRows(params)` 异步数据源接口
+  - [x] 缓存块 (block) 与预取
+  - [x] 与 0020 树形懒加载、0024 透视服务端模式
+
 
 
 
