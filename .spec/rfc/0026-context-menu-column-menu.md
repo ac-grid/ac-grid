@@ -62,10 +62,14 @@ The same two callbacks are top-level options in the core grid and `createGrid`, 
 - Column header menu: Sort ascending/Sort descending/Clear sort, separator, Auto-size this column, Choose columns. Actions that are unavailable for the current column or grid configuration are omitted.
 - Right-click opens the row/cell menu; the column menu opens from the column header menu button and by the keyboard context-menu key when the header has focus. Escape closes either menu, and arrow keys plus Enter navigate and activate items. Focus returns to the trigger on close.
 
+### Column chooser contract
+
+`Choose columns` opens a submenu containing one checkbox item for each leaf column, in grid column order. All columns start visible. Activating an item toggles that column's visibility through the table's existing column-visibility state; the grid renders and lays out only visible columns while retaining hidden columns in the grid's column model. The checked state reflects current visibility. The last visible column's item is disabled so the grid always retains one visible column. Visibility is local to the grid instance and is not added to persisted `GridState` or the public `GridApi` in this RFC.
+
 ### Acceptance cases
 
 1. Default row/cell actions render only when applicable and execute the existing copy, CSV export, and pinning APIs.
-2. Default column actions sort, clear sorting, auto-size, and open the existing column chooser; unavailable actions are omitted.
+2. Default column actions sort, clear sorting, auto-size, and open the built-in column chooser. Its checkbox items hide and restore leaf columns, reflect visibility, preserve column order, and prevent hiding the last visible column.
 3. Each framework accepts and forwards both callback options without changing their shape; callback-returned custom items replace defaults, and `[]` suppresses the menu.
 4. Custom items support disabled, checked, action, separator, and submenu behavior, including accessible labels/states.
 5. Pointer and keyboard opening, navigation, activation, Escape dismissal, and trigger focus restoration work with the menu portaled outside the grid shadow root.
