@@ -1,10 +1,9 @@
 # RFC-0025: Excel 高级导出
 
 **Status:** Implemented
-**状态**: 📝 草稿  
-**版本**: 1.2.0  
-**作者**: Albert Li  
-**日期**: 2026-06-28  
+**版本**: 1.2.0
+**作者**: Albert Li
+**日期**: 2026-06-28
 **相关 RFC**: [0014](0014-data-export.md)
 
 ## Summary
@@ -14,9 +13,6 @@
 ## 概述
 
 在 RFC-0014 CSV 基础上，支持带样式、合并单元格、多 Sheet 的 `.xlsx` 导出，对标 AG Grid Enterprise Excel Export。
-
-## 设计目标
-
 
 ### 非目标
 
